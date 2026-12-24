@@ -1,0 +1,16 @@
+(go | skip | jump) (back | backward) {seconds} (second | seconds) (on | in) {speaker}
+rewind {seconds} (second | seconds) (on | in) {speaker}
+(go | skip | jump) (back | backward) {seconds} (second | seconds) in (the | this) (song | track | music)
+rewind {seconds} (second | seconds) in (the | this) (song | track | music)
+(go | skip | jump) (back | backward) {seconds} (second | seconds) on (the | ) sonos
+rewind {seconds} (second | seconds) on (the | ) sonos
+(go | skip | jump) (back | backward) {minutes} (minute | minutes) (on | in) {speaker}
+rewind {minutes} (minute | minutes) (on | in) {speaker}
+(go | skip | jump) (back | backward) {minutes} (minute | minutes) in (the | this) (song | track | music)
+rewind {minutes} (minute | minutes) in (the | this) (song | track | music)
+(go | skip | jump) (back | backward) {minutes} (minute | minutes) on (the | ) sonos
+rewind {minutes} (minute | minutes) on (the | ) sonos
+rewind (the | this) (song | track | music) {seconds} (second | seconds)
+rewind (the | this) (song | track | music) {minutes} (minute | minutes)
+rewind (the | this) (song | track | music) {seconds} (second | seconds) (on | in) {speaker}
+rewind (the | this) (song | track | music) {minutes} (minute | minutes) (on | in) {speaker}

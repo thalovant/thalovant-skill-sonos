@@ -3,13 +3,14 @@
 A hub gives an utterance to its intent stages in this order: Padatious (a template engine, at
 high confidence only), Adapt, a model2vec prototype stage (nearest example sentence, at 0.85
 then 0.8), then the skills' fallbacks. The cases are in `parsing.py`: every sentence each English
-and French intent line stands for, with a room, a title, an artist, a service and a level in its
-slots, the sentences the skill reads without publishing them, and a hand-written list of hard
-ones. Each case is sent as an utterance to a real core, and the request that reaches the fake
+and French intent line stands for, with a room, a title, an artist, a service, a level and a
+duration in its slots, the sentences the skill reads without publishing them, and a hand-written
+list of hard ones. Each case is sent as an utterance to a real core, and the request that reaches the fake
 home router must hold the intent's verb and every value as the person said it.
 
 Three setups: the hub's order, Padatious alone, the prototype stage alone. The last two show
-what each stage does by itself. The prototype stage embeds a slotted line without its slots, so
+what each stage does by itself, on one generated sentence in four here and on all of them in
+`python test/parsing.py`. The prototype stage embeds a slotted line without its slots, so
 it misses many sentences that carry a long title or a room it never saw; a hub's rooms cannot be
 registered with it, because a hub serves many households. That is measured here and pinned, not
 hidden: on a hub the template engine takes those sentences first and the skill's fallback takes
@@ -37,11 +38,17 @@ pytestmark = pytest.mark.skipif(
     reason="needs the Padatious and fallback pipeline plugins")
 
 LANGS = parsing.LANGS
-#: The fewest generated sentences each stage must match by itself, of 1207 English and 1259
-#: French ones. Measured with the hubs' encoder; a little under, so that a new release of a stage
-#: that reads a handful of sentences differently does not fail the suite. See AUDIT.md.
-FLOOR = {("Padatious alone", "en-US"): 1195, ("Padatious alone", "fr-FR"): 1245,
-         ("prototype alone", "en-US"): 900, ("prototype alone", "fr-FR"): 750}
+#: Asked alone, a stage gets every fourth generated sentence: the whole set goes through the hub's
+#: order, which is what a hub runs, and through each stage alone in `python test/parsing.py`
+#: (AUDIT.md has those counts: the template engine 3,763 of 3,767 English and 5,002 of 5,002
+#: French, the prototype stage 3,259 and 4,221).
+ALONE_EVERY = 4
+#: The fewest of those sentences each stage must match by itself, of 942 English and 1,251 French
+#: ones. Measured on a hub's versions with the hubs' encoder: the template engine 940 and 1,251,
+#: the prototype stage 816 and 1,057. A little under (1 % and 10 %), so that a new release of a
+#: stage that reads a handful of sentences differently does not fail the suite.
+FLOOR = {("Padatious alone", "en-US"): 930, ("Padatious alone", "fr-FR"): 1238,
+         ("prototype alone", "en-US"): 735, ("prototype alone", "fr-FR"): 950}
 
 
 @pytest.fixture(scope="module")
@@ -79,11 +86,14 @@ _RESULTS: dict[tuple[str, str, str], list[tuple[Case, Got]]] = {}
 
 
 def results(bench: Bench, lang: str, kind: str, stage: str) -> list[tuple[Case, Got]]:
-    """Every case of one kind and language through one setup, run once for the module."""
+    """Every case of one kind and language through one setup, run once for the module. A stage
+    asked alone gets one generated sentence in `ALONE_EVERY`."""
     key = (lang, kind, stage)
     if key not in _RESULTS:
         todo = {"generated": parsing.generated, "handed back": parsing.handed_back,
                 "hard": lambda lang: [case for case in HARD if case.lang == lang]}[kind](lang)
+        if kind == "generated" and stage != "hub order":
+            todo = todo[::ALONE_EVERY]
         pipeline = [name for name in parsing.STAGES[stage] if name in bench.loaded]
         _RESULTS[key] = [(case, bench.run(case, pipeline)) for case in todo]
     return _RESULTS[key]
@@ -101,7 +111,7 @@ def wrong(done: list[tuple[Case, Got]]) -> list[str]:
 def test_on_a_hub_every_sentence_gives_its_intent_and_every_value_as_said(
         bench: Bench, lang: str, kind: str) -> None:
     done = results(bench, lang, kind, "hub order")
-    assert len(done) >= {"generated": 1000, "handed back": 15, "hard": 25}[kind]
+    assert len(done) >= {"generated": 3000, "handed back": 60, "hard": 40}[kind]
     assert wrong(done) == []
 
 

@@ -1,0 +1,3 @@
+play {query} next
+queue {query} to play next
+play {query} (right | ) after this (song | track | one)

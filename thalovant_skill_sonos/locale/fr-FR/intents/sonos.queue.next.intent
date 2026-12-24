@@ -1,0 +1,14 @@
+(joue | mets) {query} juste après (sur | dans) {speaker}
+(joue | mets) {query} après (cette chanson | ce morceau | celle-ci) (sur | dans) {speaker}
+mets {query} en prochaine chanson (sur | dans) {speaker}
+ajoute {query} en prochain morceau (sur | dans) {speaker}
+(joue | mets) (la chanson | le morceau) {track} juste après
+(joue | mets) (la chanson | le morceau) {track} juste après (sur | dans) {speaker}
+(joue | mets) l'album {album} juste après
+(joue | mets) l'album {album} juste après (sur | dans) {speaker}
+(joue | mets) {query} juste après sur (le | ) sonos
+(joue | mets) {query} après (cette chanson | ce morceau | celle-ci) sur (le | ) sonos
+mets {query} en prochaine chanson sur (le | ) sonos
+ajoute {query} en prochain morceau sur (le | ) sonos
+(joue | mets) (la chanson | le morceau) {track} juste après sur (le | ) sonos
+(joue | mets) l'album {album} juste après sur (le | ) sonos

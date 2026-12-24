@@ -1,0 +1,10 @@
+repeat (this | the) (song | track) (on | in) {speaker}
+(put | play) (this | the) (song | track) on repeat
+(put | play) (this | the) (song | track) on repeat (on | in) {speaker}
+loop (this | the) (song | track) (on | in) {speaker}
+keep repeating (this | the) (song | track)
+keep repeating (this | the) (song | track) (on | in) {speaker}
+repeat (this | the) (song | track) on (the | ) sonos
+(put | play) (this | the) (song | track) on repeat on (the | ) sonos
+loop (this | the) (song | track) on (the | ) sonos
+keep repeating (this | the) (song | track) on (the | ) sonos

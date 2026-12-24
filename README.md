@@ -26,9 +26,17 @@ Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of 
 - It needs a Thalovant hub with the home router, and a Thalovant home bridge in the home with its
   Sonos connector switched on. Without both, the skill stays silent and leaves every sentence to
   the other skills.
-- Version 0.1.0 is the first release. It was proven against a simulated router and a real
-  OpenVoiceOS core with the intent stages of a Thalovant hub. The proof on a real hub, with a real
-  bridge and a real speaker, is still to come.
+- The tests of this repository use a simulated router and a real OpenVoiceOS core with the
+  intent stages of a Thalovant hub. None of them reaches a real hub, bridge or speaker. Version
+  0.1.0 was asked 25 questions on a hub linked to a real household; what 0.2.0 added has not
+  reached a real speaker ([what is not proven](AUDIT.md#not-proven),
+  [what the real household showed](AUDIT.md#asked-of-a-real-household)).
+- A room is sent as it was said, with the language of the sentence. In a household whose room is
+  named "Office", « qu'est-ce qui joue dans le bureau » asks for a room called "bureau". The
+  skill holds no table of room words: finding the room is the home bridge's part. Bridge 0.8.1
+  finds a room said in another language, and a household's own words for its rooms go in the
+  bridge's `[adapters.sonos.room_names]` setting; with bridge 0.8.0 the answer is that no speaker
+  has that name.
 - If the home also has Music Assistant linked and online, "pause the music", "next song in the
   kitchen" and "play the album Rumours in the kitchen" go to Music Assistant. Say "Sonos" to reach
   this skill: "pause the Sonos", "play the album Rumours on Sonos". A sentence about a room's
@@ -36,10 +44,21 @@ Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of 
   with this skill.
 - Some sentences cannot be settled by their words. "Play the song Stand by Me in the kitchen" is
   asked as the song "Stand" by "Me" first, and as "Stand by Me" when the home has no such song.
-- The short forms "pause the kitchen" and "shuffle on in the kitchen" are not understood. Say
+- The short form "pause the kitchen" is not understood, and "shuffle on in the kitchen" is no
+  line of the skill: a stage may match it or not. Say
   "pause the music in the kitchen", "turn on shuffle in the kitchen".
 - "Volume up" and "mute" alone change the device you are talking to, not a Sonos speaker. Name a
   room or say "Sonos": "turn up the volume in the kitchen", "turn down the Sonos".
+- The same goes for the bass, the treble, loudness, the subwoofer, the surround speakers, the
+  status light, the buttons, the line-in and the battery: "turn off the light" is not about a
+  speaker. Say "turn off the status light on the kitchen speaker", "more bass in the living
+  room", "what is the Sonos battery level".
+- "Set a timer for 30 minutes" is a kitchen timer, not a sleep timer. Say "set a sleep timer for
+  30 minutes" or "stop the music in 30 minutes".
+- "Skip forward 30 seconds" alone is about a video where the home has a screen. Say "skip forward
+  30 seconds in the kitchen" or "in this song".
+- What 0.2.0 added (sleep timer, jump in a track, bass and treble, sound and device options, the
+  queue, line-in, battery, moving the music) can be said in English and French only.
 - English and French are complete. In the 14 other languages the sentences you say are the
   original skill's, and part of what the skill answers is still in English
   ([which lines](REFERENCE.md#languages)).
@@ -60,19 +79,34 @@ Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of 
 | "Group the kitchen with the bedroom" · "Play everywhere from the kitchen" | The second room joins the first. |
 | "Remove the bedroom from the group" | |
 | "Switch the living room to TV" · "Turn on night mode in the living room" | Soundbars only. |
-| "Turn on speech enhancement in the living room" | Soundbars only. |
+| "Turn on speech enhancement in the living room" · "Set the speech enhancement to level 3 in the living room" | Soundbars only. |
+| "Set a sleep timer for 30 minutes" · "Stop the music in an hour" · "Cancel the sleep timer" | The music stops by itself. |
+| "How long is left on the sleep timer?" | |
+| "Move the music to the kitchen" · "Move the music from the kitchen to the bedroom" | What plays goes on in the other room. |
+| "Skip forward 30 seconds in the kitchen" · "Go back 15 seconds in this song" · "Restart the song in the kitchen" | |
+| "Set the bass to 5 in the kitchen" · "More bass in the kitchen" · "Less treble in the kitchen" | Bass and treble go from -10 to 10. |
+| "Turn on loudness in the kitchen" · "Turn on crossfade" | |
+| "Turn off the subwoofer in the living room" · "Turn off the surround speakers in the living room" | Where the room has them. |
+| "Turn off the status light on the kitchen speaker" · "Lock the buttons on the kitchen speaker" | |
+| "Add Formidable to the queue in the kitchen" · "Play Formidable next in the kitchen" | |
+| "What plays next in the kitchen?" · "Clear the queue in the kitchen" | |
+| "Repeat this song in the kitchen" | |
+| "Play the line in from the living room in the kitchen" | A speaker with a line input. |
+| "How much battery is left in the kitchen?" | Portable speakers. |
 | "What is playing in the kitchen?" · "Which artist is playing?" | |
 | "List my Sonos speakers" · "List my music services" | |
 
 In French: « Joue l'album Rumours dans la cuisine », « Mets la musique en pause dans le séjour »,
 « Monte le son de la cuisine », « Groupe la cuisine avec le séjour », « Active le mode nuit dans
-le séjour », « Qu'est-ce qui joue dans la cuisine ? ».
+le séjour », « Qu'est-ce qui joue dans la cuisine ? », « Mets une minuterie de sommeil de 30
+minutes », « Arrête la musique dans une heure », « Avance de 30 secondes dans la cuisine »,
+« Plus de basses dans le salon », « Ajoute Formidable à la file d'attente dans la cuisine ».
 
 Every sentence and the request it becomes: [REFERENCE.md](REFERENCE.md#sentences-and-requests).
 
 ## Install
 
-0.1.0 is the first release; it is published when the tag `v0.1.0` is made. A Thalovant hub gets
+A version is published when its tag (`v0.2.0`) is made. A Thalovant hub gets
 **Sonos** from the marketplace, or by hand in the hub's skill environment:
 
 ```sh
@@ -107,17 +141,22 @@ Python 3.11 or newer, in a virtual environment outside the checkout.
 ```sh
 uv venv ../.venv-skill-sonos
 uv pip install --python ../.venv-skill-sonos/bin/python --prerelease=allow -e ".[test]" pytest-timeout
-../.venv-skill-sonos/bin/python -m pytest -q --timeout=400
+../.venv-skill-sonos/bin/python -m pytest -q --timeout=900
 ../.venv-skill-sonos/bin/thalovant-skillkit check
 ```
+
+The suite takes about nine minutes on a laptop. Most of that is `test/test_parsing.py`, which
+sends some 13,000 sentences through a real core; `--ignore test/test_parsing.py` runs the rest in
+about two minutes.
 
 The suite needs no speaker. Two things use the network: `thalovant-skillkit check` downloads the
 fleet's sentence index to compare this skill's sentences with the other skills', and
 `test/test_parsing.py` downloads the sentence encoder of the hubs' prototype stage once (7 MB,
 from Hugging Face); without it the tests of that stage are skipped and the others run.
 
-`python test/parsing.py` prints how many English and French sentences each intent stage reads
-right ([the counts](AUDIT.md#parsing)).
+`python test/parsing.py --per-intent` prints how many English and French sentences each intent
+stage reads right, for each intent ([the counts](AUDIT.md#parsing)); it takes a quarter of an
+hour.
 
 ## Credits and licence
 

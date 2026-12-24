@@ -1,0 +1,20 @@
+avance (rapide | ) de {seconds} (seconde | secondes) (sur | dans) {speaker}
+saute {seconds} (seconde | secondes) (sur | dans) {speaker}
+avance (rapide | ) de {seconds} (seconde | secondes) dans (la | cette) (chanson | musique)
+avance (rapide | ) de {seconds} (seconde | secondes) dans (le | ce) (morceau | titre)
+saute {seconds} (seconde | secondes) dans (la | cette) (chanson | musique)
+saute {seconds} (seconde | secondes) dans (le | ce) (morceau | titre)
+avance (la | cette) (chanson | musique) de {seconds} (seconde | secondes)
+avance (le | ce) (morceau | titre) de {seconds} (seconde | secondes)
+avance (rapide | ) de {seconds} (seconde | secondes) sur (le | ) sonos
+saute {seconds} (seconde | secondes) sur (le | ) sonos
+avance (rapide | ) de {minutes} (minute | minutes) (sur | dans) {speaker}
+saute {minutes} (minute | minutes) (sur | dans) {speaker}
+avance (rapide | ) de {minutes} (minute | minutes) dans (la | cette) (chanson | musique)
+avance (rapide | ) de {minutes} (minute | minutes) dans (le | ce) (morceau | titre)
+saute {minutes} (minute | minutes) dans (la | cette) (chanson | musique)
+saute {minutes} (minute | minutes) dans (le | ce) (morceau | titre)
+avance (la | cette) (chanson | musique) de {minutes} (minute | minutes)
+avance (le | ce) (morceau | titre) de {minutes} (minute | minutes)
+avance (rapide | ) de {minutes} (minute | minutes) sur (le | ) sonos
+saute {minutes} (minute | minutes) sur (le | ) sonos

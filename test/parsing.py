@@ -81,6 +81,13 @@ POOLS: dict[str, dict[str, list]] = {
                    ("twelve", 12), ("5", 5)],
         # A word the speaker information sentences leave open; the request does not hold it.
         "detailed": ["detailed", "more", "all the"],
+        "query": ["Formidable", "Don't Stop Me Now", "99 Luftballons", "L'Été indien", "Papaoutai"],
+        # Good for a sleep timer (1 to 1439 minutes) and for a jump in a track (an hour at most).
+        "minutes": [("30", 30), ("thirty", 30), ("45", 45), ("twenty", 20), ("5", 5)],
+        "hours": [("2", 2), ("two", 2), ("3", 3), ("one", 1)],
+        "seconds": [("30", 30), ("forty five", 45), ("10", 10), ("15", 15)],
+        # Good for a speech level (0 to 4) and for bass or treble (-10 to 10).
+        "level": [("2", 2), ("three", 3), ("4", 4), ("1", 1)],
     },
     "fr-FR": {
         "service": ["Spotify", "TuneIn", "Deezer", "Apple Music", "Radio Communautaire Plus"],
@@ -95,6 +102,11 @@ POOLS: dict[str, dict[str, list]] = {
         "volume": [("30", 30), ("trente", 30), ("45", 45), ("soixante-quinze", 75), ("100", 100),
                    ("douze", 12), ("5", 5)],
         "detailed": ["détaillées", "complètes"],
+        "query": ["Formidable", "La Bohème", "99 Luftballons", "L'Été indien", "Papaoutai"],
+        "minutes": [("30", 30), ("trente", 30), ("45", 45), ("vingt", 20), ("5", 5)],
+        "hours": [("2", 2), ("deux", 2), ("3", 3), ("une", 1)],
+        "seconds": [("30", 30), ("quarante-cinq", 45), ("10", 10), ("15", 15)],
+        "level": [("2", 2), ("trois", 3), ("4", 4), ("1", 1)],
     },
 }
 
@@ -114,6 +126,9 @@ class Case:
     artist: str | None = None
     service: str | None = None
     level: int | None = None
+    #: Any other whole number of the request: the minutes of a sleep timer, the seconds of a
+    #: jump, a bass or treble setting, a speech level.
+    number: int | None = None
     #: Where the sentence comes from: "sonos.album.intent:3", or "hard".
     origin: str = "hard"
     #: For a sentence two ways of reading fit: what the first request holds instead of the values
@@ -123,7 +138,8 @@ class Case:
     def wanted(self) -> dict[str, Any]:
         """The values the request must hold."""
         return {"room": self.room, "other": self.other, "title": self.title,
-                "artist": self.artist, "service": self.service, "level": self.level}
+                "artist": self.artist, "service": self.service, "level": self.level,
+                "number": self.number}
 
 
 @dataclass
@@ -142,18 +158,22 @@ class Got:
     spoken: list[str] = field(default_factory=list)
 
     def values(self, index: int = 0) -> dict[str, Any] | None:
-        """The room, title, artist, service and level of one request, or None without it."""
+        """The room, title, artist, service, level and number of one request, or None without it."""
         if len(self.requests) <= index:
             return None
         request = self.requests[index]
-        args = request["args"]
+        verb, args = request["verb"], request["args"]
         media = args.get("media") or {}
-        absolute = request["verb"] == "volume" and args.get("mode") == "absolute"
+        absolute = args.get("mode") == "absolute"
+        number = {"sleep_timer": args.get("minutes"), "seek": args.get("seconds"),
+                  "tone": args.get("value") if absolute else None,
+                  "home_theater": args.get("level")}.get(verb)
         return {"room": (args.get("target") or {}).get("name"),
-                "other": (args.get("other") or {}).get("name"),
+                "other": (args.get("other") or args.get("from") or {}).get("name"),
                 "title": media.get("query"), "artist": media.get("artist"),
                 "service": media.get("provider"),
-                "level": args.get("value") if absolute else None}
+                "level": args.get("value") if verb == "volume" and absolute else None,
+                "number": number}
 
 
 def _lines(path: Path) -> Iterator[tuple[int, str]]:
@@ -191,6 +211,33 @@ def handed_back(lang: str) -> list[Case]:
                           for path in sorted((LOCALE.parent / "handed_back" / lang).glob("*.lines"))])
 
 
+#: A length a line says in words, with no slot: the minutes it stands for. The longer first.
+WORDED: dict[str, tuple[tuple[str, int], ...]] = {
+    "fr-FR": (("d'une demi-heure", 30), ("d'une heure", 60)),
+}
+
+
+def _number(intent: str, values: dict[str, Any], said: str = "", lang: str = "") -> int | None:
+    """The whole number the request of a filled sentence must hold, besides a volume."""
+    if intent == "sonos.sleep.cancel.intent":
+        return 0  # cancelling is a timer of no minutes
+    if intent.startswith("sonos.sleep."):
+        if "minutes" not in values and "hours" not in values:
+            return next((minutes for words, minutes in WORDED.get(lang, ()) if words in said), None)
+        return values["minutes"] if "minutes" in values else values.get("hours", 0) * 60 or None
+    if intent.startswith("sonos.seek."):
+        return values["seconds"] if "seconds" in values else values.get("minutes", 0) * 60 or None
+    return values.get("level")
+
+
+def _title(intent: str, values: dict[str, Any]) -> str | None:
+    """What a filled play or queue sentence asks for."""
+    if intent.startswith("sonos.queue."):
+        return next((values[slot] for slot in ("query", "track", "album", "playlist") if slot in values),
+                    None)
+    return values.get(TITLE[intent]) if intent in TITLE else None
+
+
 def _filled(lang: str, files: list[tuple[Path, str]]) -> list[Case]:
     """One case for every sentence the lines of `files` stand for, slots filled from the pools."""
     from ovos_spec_tools import expand
@@ -225,10 +272,10 @@ def _filled(lang: str, files: list[tuple[Path, str]]) -> list[Case]:
                 cases.append(Case(
                     lang, intent, said, room=values.get("speaker"),
                     other=values.get("group_speaker"),
-                    title=values.get(title) if title else None,
+                    title=_title(intent, values),
                     artist=values.get("artist") if title not in (None, "artist") else None,
                     service=values.get("service"), level=values.get("volume"),
-                    origin=f"{path.name}:{number}"))
+                    number=_number(intent, values, said, lang), origin=f"{path.name}:{number}"))
     return cases
 
 
@@ -348,6 +395,82 @@ HARD: list[Case] = [
     _hard("fr-FR", "pause.music", "Mets le Sonos en pause"),
     _hard("fr-FR", "what.is.playing", "Qu'est-ce qui joue dans la Chambre d'amis",
           room="Chambre d'amis"),
+    # -- English, second round: how long, how far, how much
+    _hard("en-US", "sleep.set", "Set a sleep timer for 45 minutes in Zoé's Office", number=45,
+          room="Zoé's Office"),
+    _hard("en-US", "sleep.set", "set a sleep timer for half an hour", number=30),
+    _hard("en-US", "sleep.set", "set a sleep timer for an hour in the kitchen", number=60,
+          room="kitchen"),
+    _hard("en-US", "sleep.set", "set the sleep timer for two hours on the Sonos", number=120),
+    _hard("en-US", "sleep.after", "stop the music in twenty minutes", number=20),
+    _hard("en-US", "sleep.after", "turn off the music in the Séjour in 90 minutes", number=90,
+          room="Séjour"),
+    _hard("en-US", "sleep.cancel", "cancel the sleep timer in the Bureau de Zoé", number=0,
+          room="Bureau de Zoé"),
+    _hard("en-US", "seek.forward", "skip forward 30 seconds in the kitchen", number=30,
+          room="kitchen"),
+    _hard("en-US", "seek.forward", "jump ahead two minutes in this song", number=120),
+    _hard("en-US", "seek.back", "go back fifteen seconds on the Sonos", number=15),
+    _hard("en-US", "seek.back", "rewind 1 minute in Bedroom 2", number=60, room="Bedroom 2"),
+    _hard("en-US", "bass.set", "set the bass to minus 3 in the kitchen", number=-3, room="kitchen"),
+    _hard("en-US", "bass.set", "set the bass to -5 in the living room", number=-5,
+          room="living room"),
+    _hard("en-US", "treble.set", "set the treble in Zoé's Office to 4", number=4,
+          room="Zoé's Office"),
+    _hard("en-US", "speech.level", "set the speech enhancement to level 3 in the living room",
+          number=3, room="living room"),
+    # -- English, second round: rooms and titles
+    _hard("en-US", "transfer", "move the music from the Kitchen to Zoé's Office",
+          room="Zoé's Office", other="Kitchen"),
+    _hard("en-US", "transfer", "send the music to the Bureau de Zoé", room="Bureau de Zoé"),
+    _hard("en-US", "line.in", "play the line in from the Living Room in the Kitchen", room="Kitchen",
+          other="Living Room"),
+    _hard("en-US", "line.in", "switch the Séjour to the line in", room="Séjour"),
+    _hard("en-US", "queue.add", "add Don't Stop Me Now to the queue in the kitchen",
+          title="Don't Stop Me Now", room="kitchen"),
+    _hard("en-US", "queue.add", "add the album Songs in the Key of Life to the queue",
+          title="Songs in the Key of Life"),
+    _hard("en-US", "queue.next", "play Walking on Sunshine next in the kitchen",
+          title="Walking on Sunshine", room="kitchen"),
+    _hard("en-US", "battery", "how much battery is left in Zoé's Office", room="Zoé's Office"),
+    _hard("en-US", "light.off", "turn off the status light on the Bureau de Zoé",
+          room="Bureau de Zoé"),
+    _hard("en-US", "queue.next.up", "What plays next in the Séjour", room="Séjour"),
+    # -- French, second round
+    _hard("fr-FR", "sleep.set", "Mets une minuterie de sommeil de 45 minutes dans le Bureau de Zoé",
+          number=45, room="Bureau de Zoé"),
+    _hard("fr-FR", "sleep.set", "mets une minuterie de sommeil d'une demi-heure", number=30),
+    _hard("fr-FR", "sleep.set", "mets une minuterie de sommeil d'une heure dans la cuisine",
+          number=60, room="cuisine"),
+    # -- as they were asked of a real household
+    _hard("fr-FR", "what.is.playing", "qu'est-ce qui joue dans le bureau", room="bureau"),
+    _hard("en-US", "next.music", "skip the song in the office", room="office"),
+    _hard("en-US", "discovery", "which sonos speakers do i have"),
+    _hard("fr-FR", "sleep.set", "mets une minuterie de sommeil de deux heures sur le Sonos",
+          number=120),
+    _hard("fr-FR", "sleep.after", "arrête la musique dans vingt minutes", number=20),
+    _hard("fr-FR", "sleep.after", "coupe la musique dans une heure dans la cuisine", number=60,
+          room="cuisine"),
+    _hard("fr-FR", "sleep.cancel", "annule la minuterie de sommeil dans l'Entrée", number=0,
+          room="Entrée"),
+    _hard("fr-FR", "seek.forward", "avance de 30 secondes dans la cuisine", number=30,
+          room="cuisine"),
+    _hard("fr-FR", "seek.forward", "avance de deux minutes dans la chanson", number=120),
+    _hard("fr-FR", "seek.back", "recule de quinze secondes sur le Sonos", number=15),
+    _hard("fr-FR", "bass.set", "mets les basses à moins 3 dans la cuisine", number=-3,
+          room="cuisine"),
+    _hard("fr-FR", "bass.set", "règle les basses à -5 dans le Séjour", number=-5, room="Séjour"),
+    _hard("fr-FR", "treble.set", "mets les aigus à 4 dans le Bureau de Zoé", number=4,
+          room="Bureau de Zoé"),
+    _hard("fr-FR", "transfer", "déplace la musique de la Cuisine vers le Bureau de Zoé",
+          room="Bureau de Zoé", other="Cuisine"),
+    _hard("fr-FR", "transfer", "envoie la musique dans la Chambre d'amis", room="Chambre d'amis"),
+    _hard("fr-FR", "queue.add", "ajoute L'Été indien à la file d'attente dans la cuisine",
+          title="L'Été indien", room="cuisine"),
+    _hard("fr-FR", "battery", "quel est le niveau de batterie de la Chambre d'amis",
+          room="Chambre d'amis"),
+    _hard("fr-FR", "light.off", "éteins le voyant du Bureau de Zoé", room="Bureau de Zoé"),
+    _hard("fr-FR", "queue.next.up", "Quelle est la prochaine chanson dans le Séjour", room="Séjour"),
 ]
 
 
@@ -462,7 +585,7 @@ def raw_values(case: Case, got: Got, room: Any) -> dict[str, Any] | None:
             "title": slots.get(title) if title else None,
             "artist": slots.get("artist") if title not in (None, "artist") else None,
             "service": slots.get("service"),
-            "level": slots.get("volume")}
+            "level": slots.get("volume"), "number": None}
 
 
 def tally(results: list[tuple[Case, Got]], room: Any) -> dict[str, Any]:
@@ -482,6 +605,7 @@ def tally(results: list[tuple[Case, Got]], room: Any) -> dict[str, Any]:
         if raw is not None and got.raw_intent == case.intent:
             level = raw.pop("level")
             wanted_level = wanted.pop("level")
+            raw.pop("number"), wanted.pop("number")  # a stage gives words; the skill counts
             same_level = (level is None) == (wanted_level is None)
             out["raw_values"] += raw == wanted and same_level
 
@@ -493,6 +617,17 @@ def tally(results: list[tuple[Case, Got]], room: Any) -> dict[str, Any]:
     return {**{key: out[key] for key in ("tried", "matched", "raw_intent", "raw_values_any_case",
                                          "raw_values", "intent", "values")},
             "stages": dict(by_stage)}
+
+
+def per_intent(results: list[tuple[Case, Got]]) -> dict[str, list[int]]:
+    """For each intent: how many sentences were tried, matched by a stage, and ended right."""
+    out: dict[str, list[int]] = {}
+    for case, got in results:
+        row = out.setdefault(case.intent.removeprefix("sonos.").removesuffix(".intent"), [0, 0, 0])
+        row[0] += 1
+        row[1] += got.stage is not None
+        row[2] += score(case, got)[1]
+    return dict(sorted(out.items()))
 
 
 def encoder_path() -> str:
@@ -509,6 +644,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", help="write the counts, and every wrong sentence, to this file")
     parser.add_argument("--show", type=int, default=0, help="print this many wrong sentences")
+    parser.add_argument("--per-intent", action="store_true",
+                        help="print, for each intent, the sentences tried, matched and right")
     parser.add_argument("--langs", nargs="*", default=list(LANGS))
     parser.add_argument("--stages", nargs="*", default=list(STAGES))
     options = parser.parse_args()
@@ -536,7 +673,7 @@ def main() -> int:
                 """A room slot as the skill itself reads it."""
                 return bench.skill.room(said, lang) if said and bench.skill else None
 
-            report: dict[str, Any] = {"counts": {}, "wrong": []}
+            report: dict[str, Any] = {"counts": {}, "per intent": {}, "wrong": []}
             try:
                 for lang in options.langs:
                     for kind, todo in (("generated", generated(lang)),
@@ -548,7 +685,10 @@ def main() -> int:
                             counts = tally(results, room)
                             counts["seconds"] = round(time.monotonic() - started, 1)
                             report["counts"][f"{lang} | {kind} | {stage}"] = counts
+                            report["per intent"][f"{lang} | {kind} | {stage}"] = per_intent(results)
                             print(f"## {lang} {kind:11} {stage:16} {json.dumps(counts)}")
+                            for name, row in per_intent(results).items() if options.per_intent else ():
+                                print(f"##   {name:20} tried {row[0]:4} matched {row[1]:4} right {row[2]:4}")
                             wrong = [(case, got) for case, got in results if not score(case, got)[1]]
                             report["wrong"] += [{"stage": stage, "kind": kind, **asdict(case),
                                                  "got": asdict(got)} for case, got in wrong]

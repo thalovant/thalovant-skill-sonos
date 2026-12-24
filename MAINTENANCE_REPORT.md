@@ -1,5 +1,94 @@
 # Maintenance report
 
+## 2026-12-24: version 0.2.0, the second round of requests
+
+### What changed
+
+| Area | Change | Why |
+| --- | --- | --- |
+| Requests | `verbs.py` builds the 11 verbs connector specification 0.9.0 added (`sleep_timer`, `sleep_timer_status`, `transfer`, `seek`, `tone`, `sound_option`, `device_option`, `queue_next_up`, `queue_clear`, `line_in`, `battery`) and `play_media` with `enqueue`; their limits are copied from the specification | The specification defines them; the skill could not ask for them |
+| Sentences | 34 intent files in English and French, each with its `.required` list and 18 with a `.blacklist`; 6 more files per language of lines read but not published, for the sentences the Music Assistant skill publishes | A request nobody can say is no feature |
+| Answers | 85 dialogs in English and French; `ANSWERS` has a row for each of the 31 new keys; `FORMS` picks the dialog for one minute, less than a minute, and a level below zero; `NOT_ON_SOURCE` picks the line for what a source refused by what was asked (next or previous, a jump) | "1 minutes" and "minus -3" are not said. In a real household, 0.1.0 answered "skip the song in the office" on a radio station with "Your Sonos can't do that." |
+| Answers, other locales | Nine answer lines of 0.1.0 that the 14 other locales said as their general failure line are now the English line, like the answers of 0.2.0 | So that no answer key of the home says only "could not do that": a room not found and a service that needs a sign-in are different things to hear |
+| Room list | `SonosSkill._speak_list` says every available item of `targets`, whatever its `kind` | In a real household the room that led a group was left out: the home lists it as a `group` under its own name |
+| Other locales | 34 intent files with comments only, 52 word-list files with one comment, 85 dialogs (81 in English, 4 as the general failure line), per locale | The kit's locale check wants the same files everywhere; no sentence was machine-made |
+| Who answers | `Intent.needs_room`, `Intent.needs_music`: a sentence that names neither a room nor Sonos and that another skill owns without one is handed back | "Turn off the light", "what is the battery level", "skip forward 30 seconds" |
+| Who answers | `SonosSkill._wanted_elsewhere`: with Music Assistant online, the core is asked whether another skill would take the sentence before it is handed back | 0.1.0 handed 45 English and 199 French test sentences to nobody |
+| Parsing | `slots.NOT_ROOMS`, `slots.ROOM_WORDS`: the music or its player is not a room; `slots.whole`, `slots.minutes`, `slots.seconds`; a minus written onto a figure is kept (`lines._BEFORE`, `slots.as_said`) | Measured: "mute the music player" asked for a room "music player"; "set the bass to -5" set it to 5 |
+| Word lists | `sonos.group.blacklist` holds "list", "shopping", "calendar" and their French words; round-1 lists hold the words of the new intents | Measured: "add milk to the shopping list" was sent as two rooms to group |
+| Tests | `test/parsing.py` fills durations, levels and queue titles and checks the number in the request; `test/test_pipeline.py` has a second skill on the core and three tests of the question, and checks the language sent with a request; `test/house.py` has a fake core that answers it; `test/test_dialogs.py` checks that no answer key is said as a general failure in any locale | |
+| CI | `test.yml`: 900 s per test (was 400) and 45 minutes per job (was 30) | The longest test sends 5,002 French sentences through a real core: 185 s on a laptop |
+| Version | `0.2.0` | |
+
+### Decisions taken from a measurement
+
+Each of these was a number or a wrong request first. The measurements are in
+[AUDIT.md](AUDIT.md#beside-the-other-skills-of-a-hub).
+
+| Measured | Decision |
+| --- | --- |
+| 0.1.0, with Music Assistant online, handed 45 English and 199 French test sentences to nobody | Ask the core who would take the sentence before handing it back (`_wanted_elsewhere`) |
+| With the skills' fallbacks among the stages asked, the Home skill's fallback claimed "turn on repeat mode" and "turn on / off shuffle mode" (6 English sentences), took them and answered "Home Assistant is taking too long" | `PROBE_STAGES` holds the intent stages only |
+| « avance de 30 secondes dans la chanson », with a media server online, was handed to the Media skill | A jump forward or back is `sonos_only` once it names a room, Sonos or the music |
+| "add milk to the shopping list" was sent as two rooms to group | `sonos.group.blacklist` holds "list", "shopping", "calendar", "reminder" and their French words |
+| "set the bass to -5 in the living room" set it to 5 | The sign written onto a figure is kept (`lines._BEFORE`, `slots.as_said`) |
+| "mute the music player", « baisse le son de la musique »: a room called "music player" was asked for (9 English, 15 French sentences of the Music Assistant skill) | `slots.NOT_ROOMS`: a closed list of words for the music and what plays it. "tv" is not in it: a room can be called TV |
+| « coupe la musique dans une heure dans la cuisine » said the error line | Lines with the length before the room in `sonos.sleep.after` |
+| « mets une minuterie de sommeil d'une demi-heure », beside the Timer skill, started a kitchen timer: no line held the shortened « d'une » and the Timer skill's prototype was nearer | The two shortened forms are lines of their own; `slots.worded_minutes` reads their length |
+| The French sleep-timer file stood for 2,016 sentences | Fewer verbs and prepositions per line: 1,260. Still the largest file |
+| In a real household "skip the song in the office" on a radio station said "Your Sonos can't do that." | A line per answer key in every locale, and by what was asked for `sonos_not_on_this_source` |
+| In a real household the list of rooms left one out | Every item of `targets` is said |
+| The whole suite went from two minutes to nine with 8,769 generated sentences | In the suite a stage asked alone gets one generated sentence in four (`ALONE_EVERY`); the hub's order gets all of them. `python test/parsing.py` runs everything |
+
+Not done, and why:
+
+- **No sentence for the new requests in the 14 other locales.** Nobody who speaks them wrote one.
+- **No table of room words** (« bureau » for "Office"). The hub does not know a home's rooms.
+- **"All rooms" is still sent as a room.** Left out of `NOT_ROOMS` on purpose: without a room the
+  home would stop one room and say it is done. The connector has no request for every room
+  ([suggestion 11](SUGGESTIONS.md#11-a-request-for-every-room-at-once)).
+- **A room said with "speaker" after it by another skill's sentence** ("mute the kitchen
+  speaker" is a line; "the Zoé Bérubé speaker" from a handed-back sentence is sent whole): 2
+  English sentences of the Music Assistant skill. A room can be called "Kitchen Speaker".
+- **"Go back 10 seconds on the Living Room", « avance de 30 secondes dans la cuisine », with a
+  media server online** go to the Media skill, whose own intent matches first; nothing here can
+  take them back.
+- **French with every link online was not measured again**, nor the other skills' sentences on
+  the last state of the code: the run was stopped to release the version
+  ([suggestion 12](SUGGESTIONS.md#12-measure-french-beside-the-other-skills-with-all-links-online)).
+- **The number of sentences per intent file was not cut further**
+  ([suggestion 13](SUGGESTIONS.md#13-fewer-sentences-per-intent-file)).
+
+### Verification
+
+The whole suite, 4,024 tests, passed on Python 3.12 with the current releases in 539 s. Without
+`test/test_parsing.py` it passed on thalovant-skillkit 0.41.0, the lowest version allowed (4,000
+tests, 90 s). `ruff check .`, `thalovant-skillkit check --no-fleet` and `--fleet-only` passed; the
+wheel and the source archive build as `0.2.0` and pass `check-artifacts`; the wheel, installed
+alone, passed its 792 tests. The parsing bench ran on
+a hub's package versions and stage order: every one of 3,767 English and 5,002 French generated
+sentences sent the right request ([AUDIT.md](AUDIT.md#parsing)). The README's 48 English and 15
+French examples were sent through that core and each sent the request the README says.
+
+Not run for 0.2.0: `pytest` on a hub's package versions (only the parsing bench and the README's
+examples ran there), Python 3.11 and 3.14 (the pull request's checks run them), the parsing tests
+on thalovant-skillkit 0.41.0, `twine check`. The runs are in
+[AUDIT.md](AUDIT.md#what-was-run).
+
+Not verified: 0.2.0 on a real hub, with a real bridge or a real speaker
+([AUDIT.md](AUDIT.md#not-proven)).
+
+### Transparency report
+
+- **AI model**: Claude Fable 5.2 (Anthropic), working as a coding agent.
+- **Actions taken**: wrote the requests, the English and French sentences and dialogs, the gate,
+  the question to the core, the tests and these documents; generated the comment-only files of
+  the 14 other locales with a script; ran the tests and the measurements named above on one
+  laptop. No sentence in a language other than English and French was written.
+- **Oversight**: asked for by the coordinating agent session, which gave the list of requests and
+  the traps to measure; this change is a pull request a person reviews. No speaker, bridge or hub
+  was used. Nothing was tagged or published by the agent.
+
 ## 2026-12-24: version 0.1.0, the first release
 
 ### What changed

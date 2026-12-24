@@ -15,15 +15,22 @@ Who answers a sentence (`SonosSkill._ours`), read from the router's stamp and fr
 
 - the household has no Sonos link, or the router says nothing about this device: the sentence is
   handed back to the other skills, silently (`pass_on`);
+- a sentence that names neither a room nor Sonos and that another skill plausibly owns is handed
+  back: a volume or mute sentence (the volume of the device that heard it is the Volume skill's),
+  a status light, buttons, a battery, bass, treble, loudness, a subwoofer, surround speakers or a
+  line-in (`Intent.needs_room`), and a jump inside a title that names no music either ("skip
+  forward 30 seconds" is the screen's, `Intent.needs_music`);
 - the household's Music Assistant link is online and the sentence does not say "Sonos": a
-  sentence that starts music or skips a track, and any sentence that names no room, is handed
-  back, so the Music Assistant skill answers "pause the music" and "play the album Rumours in the
-  kitchen" there. What names a room and is not Music Assistant's to answer (its volume, mute,
-  pause, grouping, what plays there) is kept, and so is what only a Sonos does (night sound,
-  speech enhancement, the TV input, "what is this speaker"). Measured on a hub with both skills:
-  handed back, those sentences were answered by no skill or by the wrong one;
-- a volume or mute sentence that names neither a room nor Sonos: handed back, because the volume
-  of the device that heard it is the Volume skill's;
+  sentence that starts music, skips a track, queues a title or moves the music, and any sentence
+  that names no room, is the Music Assistant skill's when that skill has a line for it. The hub's
+  intent stages are asked, without running anything, whether another skill would take the
+  sentence (`SonosSkill._wanted_elsewhere`): if one would, the sentence is handed back, so
+  "pause the music" and "play the album Rumours in the kitchen" are answered there; if none
+  would, it is answered here, because handed back it reached nobody. What names a room and is
+  not Music Assistant's to answer (its volume, mute, pause, grouping, what plays there) is kept
+  without asking, and so is what no other music skill has a sentence for (night sound, speech
+  enhancement, the TV input, a sleep timer, a jump inside the title that plays, "what is this
+  speaker");
 - the Sonos link is offline: the skill says the home's Sonos is not reachable;
 - otherwise the request is sent, and the answer is spoken.
 
@@ -34,6 +41,8 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -66,6 +75,23 @@ CLAIMED_META_KEY = "thalovant_claimed"
 
 #: Volume steps, as the original skill had them: "volume up" and "louder".
 VOLUME_STEP, LARGE_VOLUME_STEP = 10, 30
+#: How far "more bass" or "less treble" moves a setting that goes from -10 to 10.
+TONE_STEP = 2
+
+#: The bus topics of the core's read-only question "which intent would this sentence match?".
+PROBE, PROBE_REPLY = "intent.service.intent.get", "intent.service.intent.reply"
+#: The stages asked that question, by a part of their name: the ones that match an intent of a
+#: skill. The fallback stage is left out: a sentence one of this skill's lines matched at an intent
+#: stage comes before any skill's fallback in the pipeline's own order, and beside six other
+#: skills of a hub the only fallbacks that claimed such a sentence were wrong about it ("turn on
+#: shuffle mode", claimed for a home device). So is a stage that holds a conversation, stops what
+#: plays or answers anything at all.
+PROBE_STAGES = ("padatious", "adapt", "m2v")
+#: How long the core may take to say so, and how long the question is not asked again after it
+#: said nothing at all (a core that does not know the topic).
+PROBE_SECONDS, PROBE_REST_SECONDS = 1.0, 300.0
+#: The context key that ties a reply to its question.
+PROBE_KEY = "sonos_probe"
 
 #: A sentence may hold at most this many list entries in a reply (the connector's own limit).
 MAX_ITEMS = 32
@@ -88,6 +114,10 @@ class Said:
     lang: str
     #: The same sentence read with fewer slots ("Stand by Me" as one title), when it can be.
     plainer: Said | None = None
+    #: The music, or what plays it, was said where a room goes ("mute the music player").
+    music: bool = False
+    #: The whole sentence, for the few lines that hold a value in words and not in a slot.
+    text: str = ""
 
     def slot(self, name: str) -> str:
         """One slot as it was said, or ""."""
@@ -116,9 +146,18 @@ class Intent:
     #: Something only a Sonos does (night sound, speech enhancement, the TV input, what a speaker
     #: is): no music skill has a sentence for it, so it is kept when Music Assistant is online too.
     sonos_only: bool = False
-    #: Starting music and skipping a track: with Music Assistant online these are its sentences,
-    #: with a room or without one, unless "Sonos" is said.
+    #: Starting music, skipping a track, queueing a title, moving the music: with Music Assistant
+    #: online these are its sentences, with a room or without one, unless "Sonos" is said or its
+    #: skill has no line for the sentence.
     music_assistant_too: bool = False
+    #: Something other things in a home have too (a light, buttons, a battery, bass): without a
+    #: room and without the word Sonos the sentence is another skill's.
+    needs_room: bool = False
+    #: A jump inside a title: without a room, the word Sonos or a word for the music ("in this
+    #: song") it is the screen's.
+    needs_music: bool = False
+    #: The dialog that says a spoken number cannot be used (`InvalidArgument`).
+    invalid: str = "music.failed"
 
 
 def _play(kind: str, slot: str, *, by: bool = False) -> Intent:
@@ -136,6 +175,67 @@ def _group(said: Said) -> Action:
     if not said.room or not said.other:
         raise _NotOurs("two rooms")
     return verbs.join(said.room, said.other)
+
+
+def _sleep(said: Said) -> Action:
+    """A sleep timer for the minutes or the hours that were said."""
+    worded = None
+    if not said.slot("minutes") and not said.slot("hours"):
+        worded = values.worded_minutes(said.text, said.lang)  # « d'une demi-heure »: no slot
+    minutes = worded or values.minutes(said.slot("minutes"), said.slot("hours"), said.lang)
+    if minutes < 1:
+        raise InvalidArgument("a sleep timer lasts one minute at least")
+    return verbs.sleep_timer(minutes, said.room)
+
+
+def _seek(direction: str) -> Intent:
+    """A jump forward or back inside the title that plays."""
+    def build(said: Said) -> Action:
+        """`seek` by the seconds or minutes that were said; the home takes 30 seconds for none."""
+        return verbs.seek(direction, said.room, values.seconds(
+            said.slot("seconds"), said.slot("minutes"), said.lang))
+    # No other music skill of a hub has a sentence for it: with Music Assistant online it stays here.
+    return Intent(build, sonos_only=True, needs_music=True, invalid="error.seek")
+
+
+def _tone(setting: str, step: int | None = None) -> Intent:
+    """Bass or treble: set to the level that was said, or moved by `step`."""
+    def build(said: Said) -> Action:
+        """`tone` for one room."""
+        if step is not None:
+            return verbs.tone(setting, step, said.room, relative=True)
+        return verbs.tone(setting, values.whole(said.needed("level"), said.lang, -verbs.MAX_TONE,
+                                                verbs.MAX_TONE), said.room)
+    return Intent(build, sonos_only=True, needs_room=True, invalid="error.tone")
+
+
+def _sound(setting: str, on: bool, *, needs_room: bool = True) -> Intent:
+    """Loudness, crossfade, the subwoofer or the surround speakers, on or off."""
+    return Intent(lambda said: verbs.sound_option(setting, on, said.room), sonos_only=True,
+                  needs_room=needs_room)
+
+
+def _device(setting: str, on: bool) -> Intent:
+    """A speaker's status light or its buttons, on or off."""
+    return Intent(lambda said: verbs.device_option(setting, on, said.room), sonos_only=True,
+                  needs_room=True)
+
+
+def _queue(place: str) -> Intent:
+    """A title put in the queue: after the one that plays (`next`) or at the end (`add`)."""
+    def build(said: Said) -> Action:
+        """`play_media` with its place in the queue; the kind only when the sentence said one."""
+        for kind in ("track", "album", "playlist"):
+            if said.slot(kind):
+                return verbs.play(said.slot(kind), kind, said.room, enqueue=place)
+        return verbs.play(said.needed("query"), None, said.room, enqueue=place)
+    return Intent(build, music_assistant_too=True)
+
+
+def _speech_level(said: Said) -> Action:
+    """Speech enhancement at a level, for the soundbars that have levels."""
+    return verbs.home_theater("speech_on", said.room,
+                              values.whole(said.needed("level"), said.lang, 0, 4))
 
 
 #: Every intent file of this skill and the verb its sentences become. `test/test_verbs.py` holds
@@ -157,6 +257,7 @@ INTENTS: dict[str, Intent] = {
     "sonos.shuffle.on.intent": Intent(lambda said: verbs.shuffle(True, said.room)),
     "sonos.shuffle.off.intent": Intent(lambda said: verbs.shuffle(False, said.room)),
     "sonos.repeat.on.intent": Intent(lambda said: verbs.repeat("all", said.room)),
+    "sonos.repeat.one.intent": Intent(lambda said: verbs.repeat("one", said.room)),
     "sonos.repeat.off.intent": Intent(lambda said: verbs.repeat("off", said.room)),
     "sonos.volume.up.intent": Intent(
         lambda said: verbs.volume(VOLUME_STEP, said.room, relative=True), device_volume=True),
@@ -168,7 +269,7 @@ INTENTS: dict[str, Intent] = {
         lambda said: verbs.volume(-LARGE_VOLUME_STEP, said.room, relative=True), device_volume=True),
     "sonos.volume.set.intent": Intent(
         lambda said: verbs.volume(values.level(said.slot("volume"), said.lang), said.room),
-        device_volume=True),
+        device_volume=True, invalid="error.volume"),
     "sonos.mute.intent": Intent(lambda said: verbs.mute(True, said.room), device_volume=True),
     "sonos.unmute.intent": Intent(lambda said: verbs.mute(False, said.room), device_volume=True),
     "sonos.group.intent": Intent(_group),
@@ -191,7 +292,53 @@ INTENTS: dict[str, Intent] = {
                                         sonos_only=True),
     "sonos.discovery.intent": Intent(lambda said: verbs.targets()),
     "sonos.service.intent": Intent(lambda said: verbs.sources()),
+    # -- round 2 -----------------------------------------------------------------------------
+    "sonos.speech.level.intent": Intent(_speech_level, sonos_only=True,
+                                        invalid="error.speech_level"),
+    "sonos.sleep.set.intent": Intent(_sleep, sonos_only=True, invalid="error.sleep"),
+    "sonos.sleep.after.intent": Intent(_sleep, sonos_only=True, invalid="error.sleep"),
+    "sonos.sleep.cancel.intent": Intent(lambda said: verbs.sleep_timer(0, said.room),
+                                        sonos_only=True),
+    "sonos.sleep.status.intent": Intent(lambda said: verbs.sleep_timer_status(said.room),
+                                        sonos_only=True),
+    "sonos.transfer.intent": Intent(lambda said: verbs.transfer(said.room, said.other),
+                                    music_assistant_too=True),
+    "sonos.seek.forward.intent": _seek("forward"),
+    "sonos.seek.back.intent": _seek("back"),
+    "sonos.seek.restart.intent": Intent(lambda said: verbs.seek("restart", said.room)),
+    "sonos.bass.set.intent": _tone("bass"),
+    "sonos.bass.up.intent": _tone("bass", TONE_STEP),
+    "sonos.bass.down.intent": _tone("bass", -TONE_STEP),
+    "sonos.treble.set.intent": _tone("treble"),
+    "sonos.treble.up.intent": _tone("treble", TONE_STEP),
+    "sonos.treble.down.intent": _tone("treble", -TONE_STEP),
+    "sonos.loudness.on.intent": _sound("loudness", True),
+    "sonos.loudness.off.intent": _sound("loudness", False),
+    "sonos.crossfade.on.intent": _sound("crossfade", True, needs_room=False),
+    "sonos.crossfade.off.intent": _sound("crossfade", False, needs_room=False),
+    "sonos.subwoofer.on.intent": _sound("subwoofer", True),
+    "sonos.subwoofer.off.intent": _sound("subwoofer", False),
+    "sonos.surround.on.intent": _sound("surround", True),
+    "sonos.surround.off.intent": _sound("surround", False),
+    "sonos.light.on.intent": _device("status_light", True),
+    "sonos.light.off.intent": _device("status_light", False),
+    "sonos.buttons.unlock.intent": _device("buttons", True),
+    "sonos.buttons.lock.intent": _device("buttons", False),
+    "sonos.queue.next.up.intent": Intent(lambda said: verbs.queue_next_up(said.room)),
+    "sonos.queue.clear.intent": Intent(lambda said: verbs.queue_clear(said.room)),
+    "sonos.queue.add.intent": _queue("add"),
+    "sonos.queue.next.intent": _queue("next"),
+    "sonos.line.in.intent": Intent(lambda said: verbs.line_in(said.room, said.other),
+                                   sonos_only=True, needs_room=True),
+    "sonos.battery.intent": Intent(lambda said: verbs.battery(said.room), sonos_only=True,
+                                   needs_room=True),
 }
+
+
+def _switch(stem: str) -> tuple[str, str]:
+    """The two dialogs of an answer that names a room or does not."""
+    return f"{stem}.room", stem
+
 
 #: The bridge's answer key -> the dialogs that can say it, richest first. The first one whose
 #: `{placeholders}` the answer can all fill is said, and the last of each row needs none.
@@ -247,6 +394,39 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     "sonos_which_room": ("sonos.which_room", "sonos.which_room.plain"),
     "sonos_queue_end": ("sonos.queue_end",),
     "sonos_provider_sign_in": ("sonos.provider_sign_in", "sonos.provider_sign_in.plain"),
+    # -- round 2 -----------------------------------------------------------------------------
+    "music_transferred": _switch("music.transferred"),
+    "sonos_sleep_set": (*_switch("sonos.sleep_set"), "sonos.sleep_set.plain"),
+    "sonos_sleep_cancelled": _switch("sonos.sleep_cancelled"),
+    "sonos_sleep_remaining": (*_switch("sonos.sleep_remaining"), "sonos.sleep_remaining.plain"),
+    "sonos_sleep_none": _switch("sonos.sleep_none"),
+    "sonos_seek_done": ("done",),
+    "sonos_bass_set": (*_switch("sonos.bass_set"), "sonos.bass_set.plain"),
+    "sonos_treble_set": (*_switch("sonos.treble_set"), "sonos.treble_set.plain"),
+    "sonos_loudness_on": _switch("sonos.loudness_on"),
+    "sonos_loudness_off": _switch("sonos.loudness_off"),
+    "sonos_crossfade_on": _switch("sonos.crossfade_on"),
+    "sonos_crossfade_off": _switch("sonos.crossfade_off"),
+    "sonos_sub_on": _switch("sonos.sub_on"),
+    "sonos_sub_off": _switch("sonos.sub_off"),
+    "sonos_surround_on": _switch("sonos.surround_on"),
+    "sonos_surround_off": _switch("sonos.surround_off"),
+    "sonos_light_on": _switch("sonos.light_on"),
+    "sonos_light_off": _switch("sonos.light_off"),
+    "sonos_buttons_locked": _switch("sonos.buttons_locked"),
+    "sonos_buttons_unlocked": _switch("sonos.buttons_unlocked"),
+    "sonos_next_up": ("sonos.next_up.by.room", "sonos.next_up.by", "sonos.next_up.room",
+                      "sonos.next_up", "music.failed"),
+    "sonos_queue_empty": _switch("sonos.queue_empty"),
+    "sonos_queue_cleared": _switch("sonos.queue_cleared"),
+    "sonos_line_in": _switch("sonos.line_in"),
+    "sonos_battery": (*_switch("sonos.battery"), "music.failed"),
+    "sonos_battery_charging": (*_switch("sonos.battery_charging"), "sonos.battery_charging.plain"),
+    "sonos_not_on_this_source": ("sonos.not_on_this_source", "sonos.not_on_this_source.plain"),
+    "sonos_fixed_volume": ("sonos.fixed_volume", "sonos.fixed_volume.plain"),
+    "sonos_no_subwoofer": ("sonos.no_subwoofer", "sonos.no_subwoofer.plain"),
+    "sonos_no_line_in": ("sonos.no_line_in", "sonos.no_line_in.plain"),
+    "sonos_no_battery": ("sonos.no_battery", "sonos.no_battery.plain"),
 }
 
 #: The bridge's own error codes, for an error that carries no key.
@@ -263,6 +443,18 @@ ERROR_CODES: dict[str, tuple[str, ...]] = {
     "busy": ("error.busy",),
     "provider_not_configured": ANSWERS["music_provider_not_configured"],
     "provider_unknown": ANSWERS["music_provider_unknown"],
+}
+
+#: What a source refuses (`sonos_not_on_this_source`), said by what was asked: the request's
+#: verb and value to the lines tried first. A radio station has no next song and no position to
+#: move in; the key itself does not say which of these was refused, the request does.
+NOT_ON_SOURCE: dict[tuple[str, str], tuple[str, str]] = {
+    ("playback", "next"): ("sonos.not_on_this_source.skip", "sonos.not_on_this_source.skip.plain"),
+    ("playback", "previous"): ("sonos.not_on_this_source.skip",
+                               "sonos.not_on_this_source.skip.plain"),
+    ("seek", "forward"): ("sonos.not_on_this_source.seek", "sonos.not_on_this_source.seek.plain"),
+    ("seek", "back"): ("sonos.not_on_this_source.seek", "sonos.not_on_this_source.seek.plain"),
+    ("seek", "restart"): ("sonos.not_on_this_source.seek", "sonos.not_on_this_source.seek.plain"),
 }
 
 #: The router's own errors (`origin: "hub"`): the request produced no answer at home.
@@ -288,7 +480,50 @@ NOT_FOUND: dict[tuple[str, bool], str] = {
 _PLAYER_FROM_ANSWER_ONLY = frozenset({"music_player_unavailable", "music_joined",
                                       "sonos_which_room"})
 #: Whole numbers an answer may carry, and the range each must be in to be said.
-_NUMBERS = {"level": (0, 100), "count": (0, MAX_ITEMS)}
+_NUMBERS = {"level": (0, 100), "count": (0, MAX_ITEMS), "minutes": (0, verbs.MAX_SLEEP_MINUTES),
+            "percent": (0, 100)}
+#: The answers whose number has a range of its own.
+_KEY_NUMBERS: dict[str, dict[str, tuple[int, int]]] = {
+    "sonos_speech_level": {"level": (0, 4)},
+    "sonos_bass_set": {"level": (-verbs.MAX_TONE, verbs.MAX_TONE)},
+    "sonos_treble_set": {"level": (-verbs.MAX_TONE, verbs.MAX_TONE)},
+    "sonos_sleep_set": {"minutes": (1, verbs.MAX_SLEEP_MINUTES)},
+}
+
+
+#: The answers that have another form for some numbers, and those forms (`_form`).
+FORMS: dict[str, tuple[str, ...]] = {
+    "sonos_sleep_set": ("one",), "sonos_sleep_remaining": ("one", "soon"),
+    "sonos_bass_set": ("minus",), "sonos_treble_set": ("minus",),
+}
+
+
+def _form(key: str, data: dict) -> str:
+    """The form of an answer its number asks for, or "" for the usual one. May change `data`.
+
+    One minute is not said "1 minutes" (`one`); no whole minute left is "less than a minute"
+    (`soon`); a level below zero is said "minus 3" with the dialog's own word, never as a sign a
+    voice may skip (`minus`, and the number without its sign).
+    """
+    forms = FORMS.get(key, ())
+    form = {1: "one", 0: "soon"}.get(data.get("minutes"), "")
+    if form in forms:
+        return form
+    if "minus" in forms and isinstance(data.get("level"), int) and data["level"] < 0:
+        data["level"] = -data["level"]
+        return "minus"
+    return ""
+
+
+def _in_form(dialogs: tuple[str, ...], form: str) -> tuple[str, ...]:
+    """`dialogs` in one form: "sonos.sleep_set.room" in the form `one` is
+    "sonos.sleep_set.one.room". The last dialog of a row needs no number and is kept as it is."""
+    if not form:
+        return dialogs
+    shaped = [f"{name[:-5]}.{form}.room" if name.endswith(".room") else f"{name}.{form}"
+              for name in dialogs[:-1]]
+    return (*shaped, dialogs[-1])
+
 
 def _placeholders(template: str) -> set[str]:
     """The `{names}` a dialog line needs filled."""
@@ -342,6 +577,8 @@ class SonosSkill(ThalovantFallbackSkill):
         self._own_lines: OwnLines | None = None
         #: (intent, "required" or "blacklist", language) -> the phrases of that locale file.
         self._phrase_files: dict[tuple[str, str, str], tuple[str, ...]] = {}
+        #: The clock time before which the core is not asked who else would take a sentence.
+        self._probe_rest = 0.0
         super().__init__(*args, **kwargs)
 
     def initialize(self) -> None:
@@ -512,33 +749,123 @@ class SonosSkill(ThalovantFallbackSkill):
             services = self._services(lang)
             slots = values.peel_service(slots, lang, services, names)
             plainer = values.peel_service(plainer, lang, services, names) if plainer else None
-        return name, self._said(slots, lang, self._said(plainer, lang) if plainer else None)
+        text = phrasings[0] if phrasings else ""
+        return name, self._said(slots, lang, self._said(plainer, lang, text=text) if plainer else None,
+                                text=text)
 
-    def _said(self, slots: dict[str, str], lang: str, plainer: Said | None = None) -> Said:
+    def _said(self, slots: dict[str, str], lang: str, plainer: Said | None = None, *,
+              text: str = "") -> Said:
         """What a set of slots asks for: each name as it was said, and the rooms they name."""
         named = {key: values.name(value) for key, value in slots.items() if values.name(value)}
         return Said(named, self.room(slots.get("speaker"), lang),
-                    self.room(slots.get("group_speaker"), lang), lang, plainer)
+                    self.room(slots.get("group_speaker"), lang), lang, plainer,
+                    music=values.names_the_music(slots.get("speaker"), lang,
+                                                 self._sonos_words(lang)), text=text)
 
     # -- whose sentence it is -----------------------------------------------------------------
 
-    def _ours(self, message: Any, intent: Intent, said: Said, lang: str) -> bool:
-        """Whether this skill answers the sentence. Read from the router's stamp only.
+    def _ours(self, message: Any, intent: Intent, said: Said, lang: str, *,
+              last_resort: bool = False) -> bool:
+        """Whether this skill answers the sentence. Read from the router's stamp, and for one
+        case from the hub's own intent stages.
 
         False hands the sentence back: the household has no Sonos link (or the router says nothing
-        about the device); its Music Assistant link is online and the sentence, without saying
-        Sonos, starts music, skips a track or names no room (see the module's first lines); or it
-        is a volume or mute sentence that names neither a room nor Sonos.
+        about the device); the sentence names neither a room nor Sonos and is another skill's
+        without one (`Intent.device_volume`, `needs_room`, `needs_music`); or the household's
+        Music Assistant link is online and the sentence, without saying Sonos, starts music,
+        skips a track or names no room, and another skill would take it (see the module's first
+        lines). `last_resort` is a sentence no intent stage matched for any skill: nobody else
+        would take it, so nothing is asked.
         """
         context = self.context_of(message)
         if link_state(context, CONNECTOR) not in LINKED:
             return False
-        if self.names_sonos(self.utterance(message), lang):
+        sentence = self.utterance(message)
+        if self.names_sonos(sentence, lang):
             return True
+        named = said.room is not None or said.other is not None
+        if not named:
+            if intent.needs_room or (intent.device_volume and not said.music):
+                return False
+            if intent.needs_music and not values.mentions_music(sentence, lang):
+                return False
         if link_state(context, MUSIC_ASSISTANT) == "online" and not intent.sonos_only and (
-                intent.music_assistant_too or (said.room is None and said.other is None)):
-            return False
-        return not (intent.device_volume and said.room is None)
+                intent.music_assistant_too or not named):
+            return last_resort or not self._wanted_elsewhere(message, lang)
+        return True
+
+    def _probe_stages(self, session: dict) -> list[str]:
+        """The stages of the sentence's pipeline that are asked who else would take it."""
+        pipeline = session.get("pipeline")
+        if not isinstance(pipeline, list) or not pipeline:
+            try:
+                pipeline = (self.config_core.get("intents") or {}).get("pipeline")
+            except Exception:  # noqa: BLE001 - no configuration: nothing is asked
+                pipeline = None
+        return [stage for stage in pipeline or [] if isinstance(stage, str)
+                and any(part in stage for part in PROBE_STAGES)]
+
+    def _wanted_elsewhere(self, message: Any, lang: str) -> bool:
+        """Whether another skill of the hub would take the sentence if it were handed back.
+
+        The core is asked what the sentence matches (`intent.service.intent.get`, which runs no
+        handler) in a session of its own that leaves this skill out, as a hand-back does, and
+        keeps only the stages that match a skill's intent (`PROBE_STAGES`). True when
+        another skill matches, and also when the question cannot be asked or gets no answer in
+        `PROBE_SECONDS`: handing back is what the skill did before it could ask. A core that
+        does not answer at all is not asked again for `PROBE_REST_SECONDS`.
+        """
+        bus = getattr(self, "bus", None)
+        skill_id = getattr(self, "skill_id", "") or ""
+        data = getattr(message, "data", None)
+        phrasings = self._phrasings(data if isinstance(data, dict) else {})[:2]
+        if bus is None or not skill_id or not phrasings or time.monotonic() < self._probe_rest:
+            return True
+        context = dict(self.context_of(message))
+        session = context.get("session")
+        session = dict(session) if isinstance(session, dict) else {}
+        stages = self._probe_stages(session)
+        if not stages:
+            return True
+        listed = session.get("blacklisted_skills")
+        listed = [name for name in listed if isinstance(name, str)] if isinstance(listed, list) else []
+        session["blacklisted_skills"] = list(dict.fromkeys([*listed, skill_id]))
+        session["pipeline"] = stages
+        # A session of its own: the person's session keeps its pipeline and its skills.
+        session["session_id"] = f"{session.get('session_id') or 'default'}:{PROBE_KEY}"
+        context["session"] = session
+        for sentence in phrasings:
+            asked = uuid.uuid4().hex
+            replied = threading.Event()
+            found: list[Any] = []
+
+            def reply(answer: Any, asked: str = asked, found: list = found,
+                      replied: threading.Event = replied) -> None:
+                """Keep the core's answer to this question, and to no other."""
+                if (getattr(answer, "context", None) or {}).get(PROBE_KEY) != asked:
+                    return
+                found.append((getattr(answer, "data", None) or {}).get("intent"))
+                replied.set()
+
+            bus.on(PROBE_REPLY, reply)
+            try:
+                from ovos_bus_client.message import Message
+
+                bus.emit(Message(PROBE, {"utterance": sentence, "lang": lang},
+                                 {**context, PROBE_KEY: asked}))
+                if not replied.wait(PROBE_SECONDS):
+                    self._probe_rest = time.monotonic() + PROBE_REST_SECONDS
+                    LOG.warning("sonos: the core did not say who else would take a sentence")
+                    return True
+            except Exception:
+                LOG.warning("sonos: could not ask who else would take a sentence", exc_info=True)
+                return True
+            finally:
+                bus.remove(PROBE_REPLY, reply)
+            match = found[0] if found else None
+            if isinstance(match, dict) and match.get("skill_id") not in (None, "", skill_id):
+                return True
+        return False
 
     def handle_intent(self, name: str, message: Any) -> None:
         """Answer one sentence that matched the intent file `name`, or hand it back."""
@@ -592,7 +919,8 @@ class SonosSkill(ThalovantFallbackSkill):
             return None
         if any(len(room.split()) > MAX_ROOM_WORDS for room in (said.room, said.other) if room):
             return None
-        return (name, said) if self._ours(message, INTENTS[name], said, lang) else None
+        ours = self._ours(message, INTENTS[name], said, lang, last_resort=True)
+        return (name, said) if ours else None
 
     def can_answer(self, message: Any) -> bool:
         """Whether the fallback stage should give this sentence to the skill. In memory only."""
@@ -628,10 +956,8 @@ class SonosSkill(ThalovantFallbackSkill):
         except _NotOurs:
             return False
         except InvalidArgument:
-            if name == "sonos.volume.set.intent":
-                self.say(message, ("error.volume",), {"volume": said.slot("volume")}, lang=lang)
-            else:
-                self.say(message, ("music.failed",), lang=lang)
+            # A number that cannot be used: say which numbers can, with the words that were said.
+            self.say(message, (intent.invalid, "music.failed"), dict(said.slots), lang=lang)
             return True
         outcome = self.link().ask(message, act.verb, act.args, lang=lang)
         if said.plainer is not None:
@@ -731,6 +1057,8 @@ class SonosSkill(ThalovantFallbackSkill):
         if ok and act.verb in ("targets", "sources"):
             return self._speak_list(message, act, answer, data, lang)
         dialogs = ANSWERS.get(key)
+        if dialogs is not None:
+            dialogs = _in_form(dialogs, _form(key, data))
         if dialogs is None and ok:
             dialogs = ("done",)  # a success whose key this version does not know is still a success
         elif dialogs is None:
@@ -742,6 +1070,9 @@ class SonosSkill(ThalovantFallbackSkill):
             if typed is not None:
                 data.setdefault("artist", media.get("artist"))
                 dialogs = (typed, *dialogs)
+        if key == "sonos_not_on_this_source":
+            asked = act.args.get("value")
+            dialogs = NOT_ON_SOURCE.get((act.verb, asked if isinstance(asked, str) else ""), dialogs)
         if artist_only and key.startswith(("music_now_playing", "music_now_paused")):
             dialogs = ("music.artist.room", "music.artist", "music.artist.unknown")
         self.say(message, dialogs, data, lang=lang, claimed=ok)
@@ -752,10 +1083,8 @@ class SonosSkill(ThalovantFallbackSkill):
         """The answer's placeholders, plus what it left out and the request itself knows."""
         raw = answer.get("placeholders")
         data = dict(raw) if isinstance(raw, dict) else {}
-        for name, (low, high) in _NUMBERS.items():
+        for name, (low, high) in {**_NUMBERS, **_KEY_NUMBERS.get(key, {})}.items():
             value = data.get(name)
-            if key == "sonos_speech_level" and name == "level":
-                high = 4
             if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
                 data.pop(name, None)  # not a number in range: the plainer line is said
         media = act.media
@@ -765,17 +1094,23 @@ class SonosSkill(ThalovantFallbackSkill):
         if not data.get("title") and data.get("query") and key.startswith("music_queued"):
             data["title"] = data["query"]
         named = act.named
-        if not data.get("player") and len(named) == 1 and key not in _PLAYER_FROM_ANSWER_ONLY:
-            data["player"] = named[0]  # one room was said: that is the one the answer is about
+        target = act.args.get("target")
+        if (not data.get("player") and len(named) == 1 and isinstance(target, dict)
+                and target.get("name") == named[0] and key not in _PLAYER_FROM_ANSWER_ONLY):
+            # One room was said, as the room to act on: that is the one the answer is about.
+            data["player"] = named[0]
         return data
 
     def _speak_list(self, message: Any, act: Action, answer: dict, data: dict, lang: str) -> bool:
-        """Say the household's rooms (`targets`) or music services (`sources`), by name."""
+        """Say the household's rooms (`targets`) or music services (`sources`), by name.
+
+        Every item of `targets` is a room, whatever its `kind`: a room that leads a group of
+        several rooms comes as a `group` under the room's own name, and it is still a room of
+        the house. A name that comes twice is said once.
+        """
         raw = answer.get("items")
         items = [item for item in (raw if isinstance(raw, list) else [])[:MAX_ITEMS]
                  if isinstance(item, dict) and item.get("available", True) is not False]
-        if act.verb == "targets" and any(item.get("kind") == "player" for item in items):
-            items = [item for item in items if item.get("kind") == "player"]
         names = [name for name in (outside(item.get("name"), lang) for item in items) if name]
         names = list(dict.fromkeys(names))
         prefix = "music.targets" if act.verb == "targets" else "music.sources"
@@ -788,5 +1123,7 @@ class SonosSkill(ThalovantFallbackSkill):
         return True
 
 
-__all__ = ["ANSWERS", "ERROR_CODES", "HUB_DIALOGS", "INTENTS", "NOT_FOUND", "Intent", "Said",
-           "SonosSkill", "__version__", "outside", "spoken_list"]
+__all__ = ["ANSWERS", "ERROR_CODES", "FORMS", "HUB_DIALOGS", "INTENTS", "NOT_FOUND",
+           "NOT_ON_SOURCE", "PROBE",
+           "PROBE_REPLY", "PROBE_STAGES", "Intent", "Said", "SonosSkill", "__version__", "outside",
+           "spoken_list"]

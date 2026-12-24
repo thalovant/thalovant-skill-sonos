@@ -1,0 +1,4 @@
+(règle | mets) (les basses | les graves) (à | sur) {level} (sur | dans) {speaker}
+(règle | mets) (les basses | les graves) (de | du) {speaker} (à | sur) {level}
+(règle | mets) (les basses | les graves) (du | des) sonos (à | sur) {level}
+(règle | mets) (les basses | les graves) (à | sur) {level} sur (le | ) sonos

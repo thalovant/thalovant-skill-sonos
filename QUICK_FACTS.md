@@ -4,7 +4,7 @@
 | --- | --- |
 | Distribution | `thalovant-skill-sonos` |
 | Module | `thalovant_skill_sonos` |
-| Version | `0.1.0` (`thalovant_skill_sonos/version.py`), the first release, on the stable channel; published by the tag `v0.1.0`. Proven against a simulated router and the real intent stages, not yet on a real hub |
+| Version | `0.2.0` (`thalovant_skill_sonos/version.py`), on the stable channel; published by the tag `v0.2.0`. Its tests use a simulated router and the real intent stages of a hub; none reaches a real hub, bridge or speaker. 0.1.0 was asked 25 questions in a real household ([AUDIT.md](AUDIT.md#asked-of-a-real-household)); what 0.2.0 added was not |
 | Skill id | `thalovant-skill-sonos.thalovant` |
 | Entry point | group `opm.skill`: `thalovant-skill-sonos.thalovant = thalovant_skill_sonos:SonosSkill` |
 | Base class | `thalovant_skillkit.skill.ThalovantFallbackSkill` |
@@ -24,6 +24,8 @@
 | `thalovant.connector.request` | skill to router | `request_id`, `connector: "sonos"`, `verb`, `args`, `lang` |
 | `thalovant.connector.routed` | router to skill | `request_id` |
 | `thalovant.connector.response` | router to skill | `request_id`, `origin`, `response_type`, `speech_key`, `placeholders`, `items`, `error_code` |
+| `intent.service.intent.get` | skill to core | `utterance`, `lang`; in a session of its own (`<session id>:sonos_probe`) that leaves this skill out and keeps the intent stages. Only with Music Assistant online, before a hand-back |
+| `intent.service.intent.reply` | core to skill | `intent` (the match of another skill, or none) |
 
 The router's stamp is `context["thalovant_connector"]`: `link` (the state of each connector for the
 device that spoke), `device`, and on a reply `request_id` and `session_id`.
@@ -31,7 +33,9 @@ device that spoke), `device`, and on a reply `request_id` and `session_id`.
 ## Verbs sent
 
 `play_media`, `playback`, `shuffle`, `repeat`, `volume`, `mute`, `unmute`, `join`, `join_all`,
-`unjoin`, `home_theater`, `now_playing`, `speaker_info`, `targets`, `sources`.
+`unjoin`, `home_theater`, `now_playing`, `speaker_info`, `targets`, `sources`, and since 0.2.0
+`sleep_timer`, `sleep_timer_status`, `transfer`, `seek`, `tone`, `sound_option`, `device_option`,
+`queue_next_up`, `queue_clear`, `line_in`, `battery`.
 
 ## Waits
 
@@ -39,6 +43,7 @@ device that spoke), `device`, and on a reply `request_id` and `session_id`.
 | --- | --- | --- |
 | For `routed` | 3 | `connector.ROUTED_WAIT` |
 | For the answer, after `routed` | 13.5 | `connector.ROUTER_DEADLINE` + `connector.ANSWER_MARGIN` |
+| For the core's reply to "who else would take this sentence?" | 1 | `PROBE_SECONDS` in `__init__.py`; after a silence the question rests for 300 s (`PROBE_REST_SECONDS`) |
 
 ## Intent stages of a Thalovant hub, in order
 
@@ -55,11 +60,11 @@ it.
 | `thalovant_skill_sonos/connector.py` | `ConnectorLink`: one request, one answer |
 | `thalovant_skill_sonos/verbs.py` | the requests and their limits |
 | `thalovant_skill_sonos/lines.py` | `OwnLines`: a sentence read against the skill's own lines |
-| `thalovant_skill_sonos/slots.py` | the one place a said value is changed: room, level, name, service |
-| `thalovant_skill_sonos/locale/<lang>/intents/` | 35 `.intent` files and `service.entity`; in `en-US` and `fr-FR` also a `.required` list per intent and 23 `.blacklist` lists |
-| `thalovant_skill_sonos/locale/<lang>/dialog/` | 104 dialog files |
+| `thalovant_skill_sonos/slots.py` | the one place a said value is changed: room, level, duration, signed setting, name, service |
+| `thalovant_skill_sonos/locale/<lang>/intents/` | 69 `.intent` files and `service.entity`; in `en-US` and `fr-FR` also a `.required` list per intent and 41 `.blacklist` lists. In the 14 other locales the 34 intent files added in 0.2.0 hold no sentence |
+| `thalovant_skill_sonos/locale/<lang>/dialog/` | 189 dialog files |
 | `thalovant_skill_sonos/locale/<lang>/vocab/SonosKeyword.voc` | the word "Sonos" |
-| `thalovant_skill_sonos/handed_back/<lang>/` | lines read but not published: 174 that another skill publishes, 6 short forms with a room |
+| `thalovant_skill_sonos/handed_back/<lang>/` | 210 lines read but not published: 6 short forms with a room, the others published by another skill of the fleet |
 | `test/parsing.py` | the parsing cases and the bench; `python test/parsing.py` prints the counts |
 
 ## Locales

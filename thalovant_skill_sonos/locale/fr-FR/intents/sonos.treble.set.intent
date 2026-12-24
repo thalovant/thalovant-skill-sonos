@@ -1,0 +1,4 @@
+(règle | mets) les aigus (à | sur) {level} (sur | dans) {speaker}
+(règle | mets) les aigus (de | du) {speaker} (à | sur) {level}
+(règle | mets) les aigus (du | des) sonos (à | sur) {level}
+(règle | mets) les aigus (à | sur) {level} sur (le | ) sonos

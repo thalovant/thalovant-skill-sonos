@@ -1,0 +1,5 @@
+(passe | bascule | mets) {speaker} sur l'entrée (ligne | audio | auxiliaire)
+(joue | lance | mets) l'entrée (ligne | audio | auxiliaire) (sur | dans) {speaker}
+(joue | lance | mets) l'entrée (ligne | audio | auxiliaire) (de | du) {group_speaker} (sur | dans) {speaker}
+(passe | bascule | mets) (le | les) sonos sur l'entrée (ligne | audio | auxiliaire)
+(joue | lance | mets) l'entrée (ligne | audio | auxiliaire) sur (le | ) sonos

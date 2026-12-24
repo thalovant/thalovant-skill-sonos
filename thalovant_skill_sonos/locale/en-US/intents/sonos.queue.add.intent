@@ -1,0 +1,16 @@
+add {query} to the (queue | music queue) (on | in) {speaker}
+put {query} in the (queue | music queue) (on | in) {speaker}
+queue up {query} (on | in) {speaker}
+add the (song | track) {track} to the (queue | music queue) (on | in) {speaker}
+add the album {album} to the (queue | music queue)
+add the album {album} to the (queue | music queue) (on | in) {speaker}
+add the playlist {playlist} to the (queue | music queue)
+add the playlist {playlist} to the (queue | music queue) (on | in) {speaker}
+add {query} to the sonos queue
+put {query} in the sonos queue
+add {query} to the (queue | music queue) on (the | ) sonos
+put {query} in the (queue | music queue) on (the | ) sonos
+queue up {query} on (the | ) sonos
+add the (song | track) {track} to the (queue | music queue) on (the | ) sonos
+add the album {album} to the (queue | music queue) on (the | ) sonos
+add the playlist {playlist} to the (queue | music queue) on (the | ) sonos

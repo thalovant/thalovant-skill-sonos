@@ -1,0 +1,12 @@
+play {query} next (on | in) {speaker}
+queue {query} to play next (on | in) {speaker}
+play {query} (right | ) after this (song | track | one) (on | in) {speaker}
+play the (song | track) {track} next
+play the (song | track) {track} next (on | in) {speaker}
+play the album {album} next
+play the album {album} next (on | in) {speaker}
+play {query} next on (the | ) sonos
+queue {query} to play next on (the | ) sonos
+play {query} (right | ) after this (song | track | one) on (the | ) sonos
+play the (song | track) {track} next on (the | ) sonos
+play the album {album} next on (the | ) sonos

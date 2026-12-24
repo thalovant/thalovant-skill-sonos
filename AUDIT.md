@@ -1,22 +1,36 @@
 # Audit
 
-Known issues, what is not proven, and what was measured. Written 2026-12-24 for version 0.1.0, the first release,
+Known issues, what is not proven, and what was measured. Written 2026-12-24 for version 0.2.0,
 from the test runs and measurements named in each section. A fixed issue is deleted from this
 file, not struck through.
 
 ## Not proven
 
-- **0.1.0 is a final version number, not a proof on a hub.** It is final because production hubs
-  install from the stable channel only. What it was proven against is a simulated router and the
-  real intent stages; everything in this section is still to be proven.
-- **No request has reached a real home.** Every test speaks to a simulated router
-  ([`test/house.py`](test/house.py)). The bridge's side of the `sonos` connector, the real
-  router's timing, and a real speaker were not part of any run here. The first thing to do with
-  this version is [suggestion 1](SUGGESTIONS.md#1-test-against-a-real-hub-bridge-and-speaker).
+- **No test of this repository reaches a real home, and 0.2.0 has not been in one.** Every test
+  speaks to a simulated router ([`test/house.py`](test/house.py)). The bridge's side of the
+  `sonos` connector, the real router's timing, and a real speaker were not part of any run here.
+  Version 0.1.0 was asked 25 questions in a real household
+  ([below](#asked-of-a-real-household)); what 0.2.0 added was not: no bridge has answered a
+  `sleep_timer`, `seek`, `tone`, `sound_option`, `device_option`, `queue_next_up`,
+  `queue_clear`, `line_in`, `battery` or `transfer` this skill sent, and the three changes made
+  after that run are proven by tests only. Their shape is checked against a copy of the connector specification 0.9.0's argument
+  rules written by hand in [`verbs.py`](thalovant_skill_sonos/verbs.py), not against the
+  specification's own vectors: the skill does not depend on that package
+  ([suggestion 1](SUGGESTIONS.md#1-test-against-a-real-hub-bridge-and-speaker)).
+- **The question to the core was asked on an in-process bus only.**
+  `SonosSkill._wanted_elsewhere` sends `intent.service.intent.get` and waits one second for the
+  reply. The tests run it against a real core of the hub's version
+  (`test_with_music_assistant_online_a_sentence_no_other_skill_takes_is_answered_here` and the two
+  beside it in [`test/test_pipeline.py`](test/test_pipeline.py)), where the reply comes back on
+  the calling thread. On a hub the bus is a socket and the core answers from another thread while
+  the skill's handler waits; that was not run. If the reply does not come, the sentence is handed
+  back as in 0.1.0 and the question rests for five minutes.
+- **How long the question takes on a hub with 40 skills** was not measured. Here, with the seven
+  skills of the measurement below in one core, 7 ms (median) and 97 ms at most.
 - **Not run on a hub.** The intent stages are the hub's, in the hub's order and at the hub's
   package versions, started by the tests in a local core
   ([`test/parsing.py`](test/parsing.py), `HUB`, `PROTOTYPE_CONFIG`, `ENCODER`). The speech
-  recognizer in front of them, the hub's other skills beyond the four measured below, and the
+  recognizer in front of them, the hub's other skills beyond the six measured below, and the
   persona stages were not.
 - **The 14 other locales are checked for form, not for meaning.** Their sentences load, each reads
   back as its own intent with its slots
@@ -26,6 +40,25 @@ file, not struck through.
   were not sent through the intent stages.
 - **Speech recognition of names.** Every case is typed. What a recognizer makes of « Bureau de
   Zoé » is not measured.
+
+## Asked of a real household
+
+Version 0.1.0, installed on a Thalovant hub, was asked 25 questions in English and French on
+2026-12-24 by a household with several Sonos rooms, through the home bridge 0.8.0. This is a
+report of that run, not a test of this repository.
+
+What went wrong:
+
+| Asked | Said | Cause | In 0.2.0 |
+| --- | --- | --- | --- |
+| "which sonos speakers do i have" | one room fewer than the household has | The room that led a group was left out: the home lists it as a `group` under its own name, and the list kept the items of kind `player` only | Every room the home lists is said (`SonosSkill._speak_list`; `test_a_room_that_leads_a_group_is_still_in_the_list` in [`test/test_dialogs.py`](test/test_dialogs.py)) |
+| "skip the song in the office", on a radio station | "Your Sonos can't do that." | The home answered with the key `sonos_not_on_this_source`, which 0.1.0 did not know; it said the line of the error code | "What is playing in Office can't be skipped, as with a radio station.", and a line of its own for every answer key in all 16 locales (`NOT_ON_SOURCE`; `test_what_the_source_refuses_is_said_by_what_was_asked`, `test_no_answer_of_the_home_is_said_as_a_general_failure`) |
+| « qu'est-ce qui joue dans le bureau », where the room is named "Office" | « Je n'arrive pas à joindre une enceinte Sonos appelée bureau. » | The room is sent as it was said, without its article, with the language of the sentence (`lang`) | Unchanged here: the skill holds no table of room words. The row for this sentence in [`test/test_pipeline.py`](test/test_pipeline.py) pins what is sent. The home bridge finds the room since its version 0.8.1 ([known issue 14](#known-issues)) |
+
+What worked, in both languages: the list of rooms and of music services, a speaker's model, what
+is playing, a volume set and turned up (the household limits its volume, and the answer said the
+level that was reached), mute and unmute, stop, a radio station (4.5 s until the answer), pause
+and resume. The median was 0.5 s from the question to the answer through the hub.
 
 ## Known issues
 
@@ -56,27 +89,48 @@ file, not struck through.
    [`test/test_households.py`](test/test_households.py) shows that a second home is not held
    back, not that threads never run out).
 7. **In a home with Sonos and no other link, a few sentences meant for another system are read
-   as Sonos sentences**: "what's playing on the TV" asks what plays in a room called "TV";
-   "repeat this song" turns repeat on for the whole queue. See
+   as Sonos sentences**: "what's playing on the TV" asks what plays in a room called "TV". See
    [the examples below](#sentences-of-the-other-skills).
-8. **The 14 other locales have no word lists**: each has 58 files that hold one comment line,
-   because the kit's locale check wants the same files in every locale
+8. **The 14 other locales have no word lists and no sentence for what 0.2.0 added**: each has 110
+   word-list files that hold one comment line and 34 intent files that hold two, because the
+   kit's locale check wants the same files in every locale
    (`test_every_intent_file_exists_in_every_locale_and_nothing_else_does` in
-   [`test/test_contract.py`](test/test_contract.py)).
-9. **46 dialogs are English in the 14 other locales**, and 19 say only that something failed
+   [`test/test_contract.py`](test/test_contract.py),
+   `test_an_intent_without_sentences_in_a_language_is_a_file_that_says_so` in
+   [`test/test_lines.py`](test/test_lines.py)). When the skill starts, the core writes one
+   warning for each such intent file and loaded language ("not registering template … it has no
+   valid samples") and registers nothing for it
+   ([suggestion 10](SUGGESTIONS.md#10-let-a-locale-leave-an-intent-out)).
+9. **136 dialogs are English in the 14 other locales**, and 14 say only that something failed
    ([the list](REFERENCE.md#languages)).
-10. **No sentence for the queue, repeat one, or the speech level**
-    ([suggestion 4](SUGGESTIONS.md#4-sentences-for-the-queue-repeat-one-and-the-speech-level)).
+10. **"All rooms" is sent as a room.** "Stop the music in all rooms" and « arrête la musique dans
+    toutes les pièces » ask the home for a speaker of that name
+    ([suggestion 11](SUGGESTIONS.md#11-a-request-for-every-room-at-once)).
 11. **`intents.yml` can turn red without a change here**: it compares this skill's published
     sentences with the other skills of the fleet, and fails when one of them later publishes the
     same sentence ([`.github/CI.md`](.github/CI.md)).
+12. **A duration of mixed units is not read**: "an hour and a half", "90 seconds" as a sleep
+    timer, "one minute thirty" as a jump. The skill says the range it takes (`error.sleep`,
+    `error.seek`; `slots.minutes`, `slots.seconds` in
+    [`slots.py`](thalovant_skill_sonos/slots.py)).
+13. **A skill that matches a sentence and then declines it is not seen by the question to the
+    core.** With Music Assistant online, "pause" in a home without a screen is matched by the
+    Media skill, which hands it back; this skill is not asked again and nobody answers
+    ([the numbers](#sentences-of-this-skill)).
+14. **A room said in another language than its name is found by the home bridge, not here.** The
+    household names its rooms in the Sonos app; a person who speaks French says « le bureau » for
+    a room named "Office". The skill sends "bureau" and the language of the sentence. A bridge
+    older than 0.8.1 answers that no speaker has that name
+    ([above](#asked-of-a-real-household)); 0.8.1 finds the room, and takes a household's own
+    words in its `[adapters.sonos.room_names]` setting. That side is not tested here.
 
 ## Parsing
 
-Measured with [`test/parsing.py`](test/parsing.py) (`python test/parsing.py`), which starts a real
-OpenVoiceOS core with the stages of a Thalovant hub and a simulated router, sends each sentence as
-a home with Sonos online, and compares the request that reaches the router with the expected one,
-value by value and letter for letter. `test/test_parsing.py` runs the same cases in CI.
+Measured with [`test/parsing.py`](test/parsing.py) (`python test/parsing.py --per-intent`), which
+starts a real OpenVoiceOS core with the stages of a Thalovant hub and a simulated router, sends
+each sentence as a home with Sonos online, and compares the request that reaches the router with
+the expected one, value by value and letter for letter. `test/test_parsing.py` runs the same
+cases in CI.
 
 The stages, in the order a hub asks them: stop (high), converse, Padatious (high confidence only,
 0.95), Adapt (high), model2vec prototypes (0.85), the persona (high), prototypes again (0.8), the
@@ -87,69 +141,157 @@ ovos-m2v-pipeline 0.38.0a1, ovos-workshop 9.10.1a1, Python 3.14.
 The cases:
 
 - **generated**: every sentence the published English and French intent lines stand for (each
-  alternative, each optional part), with a concrete room, title, artist, service and level in the
-  slots: 1,207 English, 1,259 French. The values hold capitals, accents, apostrophes, figures and
-  signs ("Zoé's Office", "Été 67", "AC/DC", "99% Invisible", a service no list holds).
-- **read, not published**: the sentences of `handed_back/`: 25 English, 65 French.
+  alternative, each optional part), with a concrete room, title, artist, service, level and
+  duration in the slots: 3,767 English, 5,002 French (0.1.0: 1,207 and 1,259). The values
+  hold capitals, accents, apostrophes, figures and signs ("Zoé's Office", "Été 67", "AC/DC", "99%
+  Invisible", a service no list holds, "minus 3", "half an hour").
+- **read, not published**: the sentences of `handed_back/`: 72 English, 124 French (0.1.0: 25
+  and 65).
 - **hard**: written by hand for what a line cannot show (a title with "by", "de" or "in" in it,
-  all capitals, a service after "on"): 30 English, 27 French.
+  all capitals, a service after "on", "set the bass to -5", « d'une demi-heure », the three
+  sentences [asked of a real household](#asked-of-a-real-household)): 57 English, 47 French
+  (0.1.0: 30 and 27).
 
-"Before" is the first state of this branch, which took the slots the stage handed over, as the
-original skill did. "After" is this version. A request is right when the verb and every argument
-are the expected ones.
+A request is right when the verb and every argument are the expected ones.
 
-| Cases | Stages | Tried | Matched | Right intent | Request right, before | Request right, after |
-| --- | --- | --- | --- | --- | --- | --- |
-| English, generated | hub order | 1,207 | 1,207 | 1,207 | 504 | 1,207 |
-| English, generated | Padatious alone | 1,207 | 1,206 | 1,206 | 503 | 1,206 |
-| English, generated | prototypes alone | 1,207 | 989 | 989 (before: 980 of 990) | 968 | 989 |
-| English, read not published | hub order | 25 | 25 | 25 | not measured | 25 |
-| English, read not published | Padatious alone | 25 | 4 | 4 | not measured | 4 |
-| English, read not published | prototypes alone | 25 | 18 | 18 | not measured | 18 |
-| English, hard | hub order | 30 | 30 | 30 | 7 of 29 | 30 |
-| English, hard | prototypes alone | 30 | 13 | 13 | 12 matched of 29 | 13 |
-| French, generated | hub order | 1,259 | 1,259 | 1,259 | 463 | 1,259 |
-| French, generated | Padatious alone | 1,259 | 1,256 | 1,256 | 463 | 1,256 |
-| French, generated | prototypes alone | 1,259 | 835 | 835 (before: 828 of 836) | 830 | 835 |
-| French, read not published | hub order | 65 | 65 | 65 | not measured | 65 |
-| French, read not published | Padatious alone | 65 | 14 | 14 | not measured | 14 |
-| French, read not published | prototypes alone | 65 | 23 | 23 | not measured | 23 |
-| French, hard | hub order | 27 | 27 | 27 | 5 of 26 | 27 |
-| French, hard | prototypes alone | 27 | 7 | 7 | 7 matched of 26 | 7 |
+| Cases | Stages | Tried | Matched | Right intent | Request right |
+| --- | --- | --- | --- | --- | --- |
+| English, generated | hub order | 3,767 | 3,767 | 3,767 | 3,767 |
+| English, generated | Padatious alone | 3,767 | 3,763 | 3,763 | 3,763 |
+| English, generated | prototypes alone | 3,767 | 3,259 | 3,259 | 3,259 |
+| English, read not published | hub order | 72 | 72 | 72 | 72 |
+| English, read not published | Padatious alone | 72 | 10 | 10 | 10 |
+| English, read not published | prototypes alone | 72 | 60 | 60 | 60 |
+| English, hard | hub order | 57 | 57 | 57 | 57 |
+| English, hard | Padatious alone | 57 | 57 | 57 | 57 |
+| English, hard | prototypes alone | 57 | 34 | 34 | 34 |
+| French, generated | hub order | 5,002 | 5,002 | 5,002 | 5,002 |
+| French, generated | Padatious alone | 5,002 | 5,002 | 5,002 | 5,002 |
+| French, generated | prototypes alone | 5,002 | 4,221 | 4,221 | 4,221 |
+| French, read not published | hub order | 124 | 124 | 124 | 124 |
+| French, read not published | Padatious alone | 124 | 16 | 16 | 16 |
+| French, read not published | prototypes alone | 124 | 69 | 69 | 69 |
+| French, hard | hub order | 47 | 47 | 47 | 47 |
+| French, hard | Padatious alone | 47 | 44 | 44 | 44 |
+| French, hard | prototypes alone | 47 | 20 | 20 | 20 |
 
 What the table says:
 
-- **On a hub, every case ends as the right request.** In hub order the template engine took 1,206
-  of the 1,207 generated English sentences and 1,256 of the 1,259 French ones; the prototype stage
-  took the English one and the fallback the three French ones. Of the sentences read but not
-  published, the fallback took 5 English and 28 French, the prototype stage 16 and 23, the
-  template engine 4 and 14.
+- **On a hub, every case ends as the right request.** In hub order the template engine took
+  3,763 of the 3,767 generated English sentences and 5,002 of the 5,002 French ones; the
+  prototype stage took 2 and 0, the skill's fallback 2 and 0. Of the sentences read but not
+  published, the fallback took 10 English and 40 French, the prototype stage 52 and 68, the
+  template engine 10 and 16.
 - **The template engine's count moves by a few from one start to the next**, because it is trained
-  at each start: alone it matched 1,205 then 1,206 English generated sentences and 1,259 then
-  1,256 French ones in two runs of this version, 2 then 4 and 17 then 14 of the sentences read
-  but not published. The hub-order result was the same in both runs: every case right. The
-  prototype stage's counts did not move. The last run is shown.
-- **Before, a request was wrong mostly because of case.** The template engine hands every slot in
-  lower case: "rumours", "zoé's office". 1,153 of the 1,207 English requests were right when case
-  was ignored, 504 letter for letter.
-- **The prototype stage alone misses 218 of 1,207 English sentences and 424 of 1,259 French
+  at each start: alone it matched 3,762 then 3,763 of the 3,767 English generated sentences and 5,001 then 5,002
+  of the 5,002 French ones in two runs of this version, 14 then 10 of the 72 English sentences
+  read but not published and 20 then 16 of the 124 French ones. The hub-order result was the same
+  in both runs: every case right. The prototype stage's counts did not move. The last run is shown.
+- **The slots a stage hands over are not what was said.** Taken as they come, as the original
+  skill did, they give 1,890 of the 3,767 English requests right letter for letter and
+  2,717 of the 5,002 French ones (3,604 and 4,779 when capitals are ignored): the template engine
+  hands every slot in lower case ("rumours", "zoé's office"). The skill reads the sentence again
+  against its own lines ([`lines.py`](thalovant_skill_sonos/lines.py)).
+- **The prototype stage alone misses 508 of 3,767 English sentences and 781 of 5,002 French
   ones**: long titles, and short sentences that are mostly a room. It is not asked alone on a
-  hub. What it does match now always ends on the right intent; before, 10 English and 8 French
-  sentences it matched came with a neighbouring intent.
-- **The generated sentences the template engine alone misses** (1 English, 3 French in the last
-  run) name a music service it has no example of ("… from Community Radio Plus …", « … depuis
-  Radio Communautaire Plus … »); its score falls under 0.95 and the prototype stage or the
-  fallback takes the sentence.
+  hub. What it matches ends on the right intent.
+- **The generated sentences the template engine alone misses** (4 English, 0 French in the last
+  run) name a music service it has no example of ("play Radiolab podcast from Community Radio
+  Plus on sonos"); its score falls under 0.95 and the prototype stage or the fallback takes
+  the sentence.
 
 Where a value is changed, and only there: [`slots.py`](thalovant_skill_sonos/slots.py), tested in
 [`test/test_slots.py`](test/test_slots.py). Names are compared without regard to case or accents
 (`fold_words`), in the code and in the tests alike; no test lower-cases a value to make it pass.
 
+### Per intent
+
+The generated sentences of each intent file: how many end as the right request in hub order, and
+how many each stage matches when it is asked alone. The prototype stage alone matches no
+grouping sentence (two rooms and little else) and 14 of the 144 French sentences that start a
+track; the template engine reads them.
+
+| Intent | English: tried | right, hub order | matched, Padatious alone | matched, prototypes alone | French: tried | right, hub order | matched, Padatious alone | matched, prototypes alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `album` | 31 | 31 | 31 | 21 | 69 | 69 | 69 | 18 |
+| `artist` | 32 | 32 | 32 | 21 | 32 | 32 | 32 | 17 |
+| `discovery` | 40 | 40 | 40 | 40 | 26 | 26 | 26 | 26 |
+| `group` | 3 | 3 | 3 | 0 | 5 | 5 | 5 | 0 |
+| `group.all` | 25 | 25 | 25 | 25 | 10 | 10 | 10 | 8 |
+| `mute` | 56 | 56 | 56 | 45 | 17 | 17 | 17 | 13 |
+| `next.music` | 51 | 51 | 51 | 45 | 66 | 66 | 66 | 58 |
+| `night.off` | 24 | 24 | 24 | 23 | 18 | 18 | 18 | 17 |
+| `night.on` | 24 | 24 | 24 | 24 | 18 | 18 | 18 | 17 |
+| `pause.music` | 11 | 11 | 11 | 8 | 10 | 10 | 10 | 10 |
+| `playlist` | 112 | 112 | 109 | 69 | 128 | 128 | 128 | 34 |
+| `podcast` | 24 | 24 | 23 | 13 | 48 | 48 | 48 | 11 |
+| `previous.music` | 42 | 42 | 42 | 40 | 67 | 67 | 67 | 58 |
+| `repeat.off` | 28 | 28 | 28 | 25 | 27 | 27 | 27 | 26 |
+| `repeat.on` | 29 | 29 | 29 | 25 | 20 | 20 | 20 | 19 |
+| `resume.music` | 19 | 19 | 19 | 16 | 14 | 14 | 14 | 13 |
+| `service` | 14 | 14 | 14 | 14 | 10 | 10 | 10 | 10 |
+| `shuffle.off` | 24 | 24 | 24 | 19 | 27 | 27 | 27 | 26 |
+| `shuffle.on` | 24 | 24 | 24 | 18 | 17 | 17 | 17 | 16 |
+| `speaker.info` | 13 | 13 | 13 | 11 | 10 | 10 | 10 | 10 |
+| `speech.off` | 36 | 36 | 36 | 36 | 54 | 54 | 54 | 52 |
+| `speech.on` | 36 | 36 | 36 | 35 | 54 | 54 | 54 | 52 |
+| `station` | 46 | 46 | 46 | 38 | 26 | 26 | 26 | 16 |
+| `stop.music` | 11 | 11 | 11 | 8 | 6 | 6 | 6 | 5 |
+| `track` | 64 | 64 | 64 | 37 | 144 | 144 | 144 | 14 |
+| `tv` | 32 | 32 | 32 | 27 | 12 | 12 | 12 | 11 |
+| `ungroup` | 4 | 4 | 4 | 2 | 4 | 4 | 4 | 2 |
+| `unmute` | 32 | 32 | 32 | 23 | 24 | 24 | 24 | 21 |
+| `volume.down` | 38 | 38 | 38 | 31 | 32 | 32 | 32 | 29 |
+| `volume.louder` | 54 | 54 | 54 | 52 | 40 | 40 | 40 | 37 |
+| `volume.quieter` | 54 | 54 | 54 | 50 | 40 | 40 | 40 | 39 |
+| `volume.set` | 64 | 64 | 64 | 40 | 64 | 64 | 64 | 49 |
+| `volume.up` | 38 | 38 | 38 | 30 | 32 | 32 | 32 | 29 |
+| `what.is.playing` | 38 | 38 | 38 | 36 | 46 | 46 | 46 | 41 |
+| `which.artist` | 34 | 34 | 34 | 33 | 42 | 42 | 42 | 39 |
+| **the intents of 0.1.0** | **1,207** | **1,207** | **1,203** | **980** | **1,259** | **1,259** | **1,259** | **843** |
+| `bass.down` | 32 | 32 | 32 | 27 | 56 | 56 | 56 | 44 |
+| `bass.set` | 32 | 32 | 32 | 21 | 64 | 64 | 64 | 43 |
+| `bass.up` | 32 | 32 | 32 | 24 | 40 | 40 | 40 | 30 |
+| `battery` | 30 | 30 | 30 | 28 | 23 | 23 | 23 | 20 |
+| `buttons.lock` | 48 | 48 | 48 | 45 | 54 | 54 | 54 | 53 |
+| `buttons.unlock` | 48 | 48 | 48 | 45 | 72 | 72 | 72 | 72 |
+| `crossfade.off` | 68 | 68 | 68 | 64 | 56 | 56 | 56 | 55 |
+| `crossfade.on` | 68 | 68 | 68 | 66 | 42 | 42 | 42 | 42 |
+| `light.off` | 26 | 26 | 26 | 26 | 57 | 57 | 57 | 50 |
+| `light.on` | 26 | 26 | 26 | 26 | 38 | 38 | 38 | 33 |
+| `line.in` | 170 | 170 | 170 | 128 | 99 | 99 | 99 | 81 |
+| `loudness.off` | 20 | 20 | 20 | 19 | 48 | 48 | 48 | 48 |
+| `loudness.on` | 20 | 20 | 20 | 18 | 36 | 36 | 36 | 35 |
+| `queue.add` | 58 | 58 | 58 | 48 | 80 | 80 | 80 | 59 |
+| `queue.clear` | 22 | 22 | 22 | 19 | 48 | 48 | 48 | 48 |
+| `queue.next` | 47 | 47 | 47 | 31 | 70 | 70 | 70 | 27 |
+| `queue.next.up` | 75 | 75 | 75 | 67 | 50 | 50 | 50 | 44 |
+| `repeat.one` | 92 | 92 | 92 | 84 | 100 | 100 | 100 | 91 |
+| `seek.back` | 352 | 352 | 352 | 302 | 256 | 256 | 256 | 209 |
+| `seek.forward` | 312 | 312 | 312 | 281 | 176 | 176 | 176 | 123 |
+| `seek.restart` | 64 | 64 | 64 | 60 | 160 | 160 | 160 | 145 |
+| `sleep.after` | 56 | 56 | 56 | 53 | 84 | 84 | 84 | 75 |
+| `sleep.cancel` | 60 | 60 | 60 | 59 | 105 | 105 | 105 | 102 |
+| `sleep.set` | 176 | 176 | 176 | 176 | 1,260 | 1,260 | 1,260 | 1,256 |
+| `sleep.status` | 53 | 53 | 53 | 51 | 62 | 62 | 62 | 61 |
+| `speech.level` | 192 | 192 | 192 | 176 | 96 | 96 | 96 | 84 |
+| `subwoofer.off` | 24 | 24 | 24 | 21 | 128 | 128 | 128 | 121 |
+| `subwoofer.on` | 24 | 24 | 24 | 20 | 64 | 64 | 64 | 61 |
+| `surround.off` | 96 | 96 | 96 | 88 | 96 | 96 | 96 | 90 |
+| `surround.on` | 96 | 96 | 96 | 84 | 48 | 48 | 48 | 46 |
+| `transfer` | 45 | 45 | 45 | 45 | 95 | 95 | 95 | 72 |
+| `treble.down` | 32 | 32 | 32 | 28 | 28 | 28 | 28 | 23 |
+| `treble.set` | 32 | 32 | 32 | 23 | 32 | 32 | 32 | 19 |
+| `treble.up` | 32 | 32 | 32 | 26 | 20 | 20 | 20 | 16 |
+| **the intents added in 0.2.0** | **2,560** | **2,560** | **2,560** | **2,279** | **3,743** | **3,743** | **3,743** | **3,378** |
+| **all** | **3,767** | **3,767** | **3,763** | **3,259** | **5,002** | **5,002** | **5,002** | **4,221** |
+
 ### Rooms no stage was told about
 
 No room is registered with any stage. A hub serves many homes, and the rooms of one home as a
 hub-wide list make another home's sentence score lower than no list at all. Sentences with rooms
-the stages had never seen, on the hub's versions, prototype thresholds 0.85 and 0.8:
+the stages had never seen, on the hub's versions, prototype thresholds 0.85 and 0.8, measured
+for 0.1.0 and not repeated:
 
 | Sentence | Prototype score | Prototypes alone | Hub order |
 | --- | --- | --- | --- |
@@ -173,7 +315,7 @@ the stages had never seen, on the hub's versions, prototype thresholds 0.85 and 
 | turn on night mode in the Séjour | 0.955 | right | right |
 | pause Bureau de Zoé | 0.489 | missed | missed: no such line |
 | pause the Bureau de Zoé | 0.570 | missed | missed: no such line |
-| shuffle on in the Cuisine | 0.649 | missed | missed: no such line |
+| shuffle on in the Cuisine | 0.649 | missed | missed: no such line. In a later start the template engine scored "shuffle on in the kitchen" above its threshold and the request was right |
 | suivante dans le Séjour | 0.721 | missed | right |
 | chanson suivante dans le Séjour | 0.906 | right | right |
 | mets la musique en pause dans le Bureau de Zoé | 0.768 | missed | right |
@@ -217,7 +359,7 @@ here that passes; none is skipped or marked as an expected failure.
 
 | Original test | Here | Why it is not the same test |
 | --- | --- | --- |
-| `test_every_english_template_on_alternate_pipelines[m2v-prototype-…]` | `test_every_english_line_ends_on_its_intent_whichever_stage_takes_it` | The original wanted every line matched by the prototype stage alone. That stage alone still misses 218 of 1,207, by its nature. The test asks what a hub needs: every line right in hub order, and no line given a wrong intent by the prototype stage. |
+| `test_every_english_template_on_alternate_pipelines[m2v-prototype-…]` | `test_every_english_line_ends_on_its_intent_whichever_stage_takes_it` | The original wanted every line matched by the prototype stage alone. That stage alone still misses 508 of the 3,767 of this version, by its nature. The test asks what a hub needs: every line right in hub order, and no line given a wrong intent by the prototype stage. |
 | `test_service_slot_accepts_runtime_advertised_names` | `test_a_service_the_list_does_not_hold_is_sent_as_it_was_said` | The original expected `community radio plus`; the request now holds "Community Radio Plus", as said. |
 | `test_m2v_classifier_hydrates_freeform_entities` | `test_a_sentence_from_the_prototype_stage_reaches_the_home_with_its_slots` | Same sentence kind, checked on the request that reaches the router. |
 
@@ -235,129 +377,180 @@ none of the skill's lines.
 
 ## Beside the other skills of a hub
 
-Measured on one laptop with the five skills in one core: this skill, and the Music Assistant,
-Media, Home and Volume skills at the versions a hub runs, on the hub's stages and package
+Measured on one laptop with seven skills in one core: this skill, and the Music Assistant, Media,
+Home, Volume, Alarm and Timer skills at the versions a hub runs, on the hub's stages and package
 versions. The router is simulated and answers every request with "not found". Each sentence is
-sent as a new home in one of two states: **Sonos only** (a Sonos link online, no other link) and
-**all online** (Sonos, Music Assistant, a media server and Home Assistant links online). The
-measuring tool is not in this repository: it loads the other skills, which this repository does
-not depend on. "Before" is this branch before the changes listed under the tables.
+sent as a new home in one of three states: **Sonos only** (a Sonos link online, no other link),
+**all online** (Sonos, Music Assistant, a media server and Home Assistant links online) and **no
+Sonos link** (the three others online). The measuring tool is not in this repository: it loads
+the other skills, which this repository does not depend on.
+
+What is not measured for this version:
+
+- **French, all online.** The run was stopped to release this version. The 199 French sentences
+  0.1.0 handed to nobody were not counted again; the English number below and the three tests of
+  the question in [`test/test_pipeline.py`](test/test_pipeline.py) are what stands for them
+  ([suggestion 12](SUGGESTIONS.md#12-measure-french-beside-the-other-skills-with-all-links-online)).
+- **The other skills' sentences with all online, and every French row**, were measured one
+  change before the last: with the skills' fallbacks still among the stages the core is asked
+  about, and before the two shortened French sleep-timer lines. The English rows of a Sonos-only
+  home and the English row "all online" of this skill's own sentences are of this version.
 
 ### Sentences of this skill
 
 Every English and French case of the [parsing](#parsing) section.
 
-| Home | Who answered | English before | English after | French before | French after |
-| --- | --- | --- | --- | --- | --- |
-| Sonos only | tried | 1,256 | 1,262 | 1,341 | 1,351 |
-| Sonos only | this skill | 1,255 | 1,262 | 1,332 | 1,349 |
-| Sonos only | this skill, request right letter for letter | 1,239 | 1,244 | 1,307 | 1,320 |
-| Sonos only | the Volume skill | 0 | 0 | 1 | 2 |
-| Sonos only | no skill | 1 | 0 | 8 | 0 |
-| all online | tried | 1,256 | 1,262 | 1,341 | 1,351 |
-| all online | this skill (every request right) | 613 | 966 | 652 | 957 |
-| all online | the Music Assistant skill | 258 | 239 | 203 | 187 |
-| all online | no skill | 258 | 45 | 408 | 199 |
-| all online | the Volume skill | 48 | 0 | 50 | 2 |
-| all online | the Home skill | 56 | 6 | 22 | 0 |
-| all online | the Media skill | 23 | 6 | 6 | 6 |
-
-The "before" tool stopped listening too early when a sentence went through two hand-backs; the 1
-English and 8 French sentences it counts under "no skill" in a Sonos-only home are that, not lost
-sentences. The template engine is trained at each start and its scores move a little: between two
-"after" runs, three English sentences changed column (Music Assistant 237 and 239, no skill 44 and
-45, Media 9 and 6). The last run is shown.
+| Home | Who answered | English, 0.1.0 | English, 0.2.0: the intents of 0.1.0 | English, 0.2.0: the new intents | French, 0.1.0 | French, 0.2.0: the intents of 0.1.0 | French, 0.2.0: the new intents |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Sonos only | tried | 1,262 | 1,264 | 2,632 | 1,351 | 1,351 | 3,568 |
+| Sonos only | this skill | 1,262 | 1,264 | 2,632 | 1,349 | 1,349 | 3,567 |
+| Sonos only | this skill, request right letter for letter | 1,244 | 1,247 | 2,612 | 1,320 | 1,318 | 3,550 |
+| Sonos only | the Volume skill | 0 | 0 | 0 | 2 | 2 | 0 |
+| Sonos only | the Timer skill | 0 | 0 | 0 | 0 | 0 | 1 |
+| all online | tried | 1,262 | 1,264 | 2,632 | 1,351 | not measured | not measured |
+| all online | this skill (every request right) | 966 | 1,016 | 2,518 | 957 | | |
+| all online | the Music Assistant skill | 239 | 236 | 113 | 187 | | |
+| all online | no skill | 45 | 0 | 0 | 199 | | |
+| all online | the Media skill | 6 | 9 | 1 | 6 | | |
+| all online | the Home skill | 6 | 3 | 0 | 0 | | |
+| all online | the Volume skill | 0 | 0 | 0 | 2 | | |
 
 What is left, with examples:
 
-- **Sonos only, 18 English and 29 French requests in lower case.** Another skill's intent matched
-  the sentence first (33 English, 50 French: Music Assistant 30 and 44, Media 3 and 4, Volume 0
-  and 2) and handed it back in lower case; "play the album Rumours on the Kitchen" arrives as
-  `rumours`, `kitchen`. Every other value of these requests is right.
+- **Sonos only, 37 English and 51 French requests not right letter for letter.** Another skill's
+  intent matched the sentence first (Music Assistant 34 and 41, Media 3 and 7) and handed it back
+  in lower case; "play the album Rumours on the Kitchen" arrives as `rumours`, `kitchen`
+  (known issue 5). Every other value of these requests is right.
 - **Sonos only, 2 French sentences go to the Volume skill**: « baisse le volume de la Cuisine »,
-  « baisse le son de l'Entrée ». Its own intent matches them first and it never hands back: it
-  changes the volume of the device that heard the sentence.
-- **All online, Music Assistant answers 239 English and 187 French sentences.** 221 and 162 start
-  music or skip a track, which is the rule. The others are sentences its own intent matched first
-  even though they name a room ("stop the music in the Kitchen", "group the Kitchen with the
-  Living Room", "play tv on the Séjour") or name none ("pause the music").
-- **All online, no skill answers 45 English and 199 French sentences.** This skill hands them back
-  as the rule says, and the Music Assistant skill has no line for them: "next song on the
-  Kitchen", "list my music services", "enable shuffle mode", "what is currently playing";
-  « piste suivante », « mets le titre La Bohème sur la Chambre d'amis », « mets une playlist Été
-  2024 sur la Cuisine », « mets le podcast Affaires sensibles sur le Bureau de Zoé ». In French
-  122 of the 199 start music. On a hub whose last stage is a persona, the persona answers these.
-- **All online, another skill answers 12 English and 8 French sentences wrongly**: "turn on repeat
-  mode", "turn on shuffle mode", "turn off shuffle" (Home, 6, through its fallback: "Home
-  Assistant is taking too long"); "pause music", "resume music", "go back to the previous song",
-  "pause on the Séjour", "previous on my Den" (Media, 6: its own intent matches first and it
-  acts on the screen); « passe mon Salon sur la télévision », « mets la Cuisine sur la
-  télévision », « passe à la piste suivante », « mets la piste suivante dans le Séjour »
-  (Media, 6); the two Volume sentences.
+  « baisse le son de l'Entrée ». Its own intent matches them first and it never hands back.
+- **Sonos only, 1 French sentence went to the Timer skill**: « mets une minuterie de sommeil d'une
+  demi-heure » started a kitchen timer. The two shortened forms are lines of this version
+  (« d'une heure », « d'une demi-heure ») and the template engine now takes them in the
+  [parsing](#parsing) run; beside the Timer skill that was not run again.
+- **All online, Music Assistant answers 349 English sentences**, 296 of which start music, skip a
+  track, queue a title or move the music: its skill has a line for them, which is the rule.
+- **All online, no English sentence is left without an answer** (45 in 0.1.0). The core was
+  asked about 443 sentences; for 147 it named no other skill and this skill answered: "next track
+  on the Kitchen", "add Formidable to the queue on the Living Room", "what music plays next",
+  "list my music service", "transfer the music from the Séjour to Bedroom 2", "what is the
+  current music".
+- **All online, another skill answers 13 English sentences wrongly**: "pause music", "resume
+  music", "stop music", "go back to the previous song", "stop repeating the queue" and "go back
+  10 seconds on the Living Room" (Media, 10: its own intent matches, and it looks for a film);
+  "turn on repeat", "turn on shuffle", "turn off shuffle" (Home, 3: its own intent matches and
+  Home Assistant has no such device). The core names them as the skill that would take the
+  sentence, which is true ([known issue 13](#known-issues)).
+
+### The question to the core
+
+Asked 443 times in the English run with all online, by this skill and no other: no reply was
+missed; the core answered in 7 ms (median), 64 ms for 95 in 100 and 97 ms at most, with seven
+skills loaded on a laptop that was also running the measurement. With the skills' fallbacks among
+the stages asked, the Home skill's fallback claimed six sentences ("turn on repeat mode", "turn
+on shuffle mode") and answered that Home Assistant was taking too long; with the intent stages
+only (`PROBE_STAGES`) three are left, the ones its own intent matches.
 
 ### Sentences of the other skills
 
-Every sentence of the four other skills in the fleet's sentence index, with a value in each slot:
+Every sentence of the six other skills in the fleet's sentence index, with a value in each slot:
 how many this skill answered.
 
-| Sentences of | Home | English tried | Answered here, before | after | French tried | Answered here, before | after |
+| Sentences of | Home | English tried | Answered here, 0.1.0 | 0.2.0 | French tried | Answered here, 0.1.0 | 0.2.0 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| the Music Assistant skill | Sonos only | 308 | 77 | 69 | 865 | 111 | 105 |
-| the Media skill | Sonos only | 1,211 | 41 | 28 | 1,420 | 110 | 75 |
-| the Home skill | Sonos only | 2,475 | 33 | 0 | 2,695 | 0 | 0 |
+| the Music Assistant skill | Sonos only | 308 | 69 | 97 | 865 | 105 | 138 |
+| the Media skill | Sonos only | 1,211 | 28 | 44 | 1,420 | 75 | 151 |
+| the Home skill | Sonos only | 2,475 | 0 | 0 | 2,695 | 0 | 0 |
 | the Volume skill | Sonos only | 945 | 0 | 0 | 274 | 2 | 2 |
-| the Music Assistant skill | all online | 308 | 0 | 1 | 865 | 0 | 2 |
-| the Media skill | all online | 1,211 | 0 | 8 | 1,420 | 0 | 0 |
-| the Home skill | all online | 2,475 | 0 | 0 | 2,695 | 0 | 0 |
-| the Volume skill | all online | 945 | 0 | 0 | 274 | 0 | 2 |
-
-The Home skill's sentences were last measured before the film and queue words were added to the
-word lists; those lists only take sentences away from this skill. A level slot was filled with a
-word in the "before" run and with "30" in the "after" run.
+| the Alarm skill | Sonos only | 425 | not measured | 0 | 388 | not measured | 0 |
+| the Timer skill | Sonos only | 378 | not measured | 0 | 518 | not measured | 0 |
+| the Music Assistant skill | all online | 308 | 1 | 3 | 865 | 2 | not measured |
+| the Media skill | all online | 1,211 | 8 | 24 | 1,420 | 0 | not measured |
+| the Home skill | all online | 2,475 | 0 | 0 | 2,695 | 0 | not measured |
+| the Volume skill | all online | 945 | 0 | 0 | 274 | 2 | not measured |
+| the Alarm skill | all online | 425 | not measured | 0 | 388 | not measured | not measured |
+| the Timer skill | all online | 378 | not measured | 0 | 518 | not measured | not measured |
 
 In a home with Sonos only, the other skill has no link and hands its sentence back; this skill
 then reads it. Most of what it answers is what the person wants from the only music system of
-the home: "next song", "pause the music", "turn shuffle off", "what is playing", « chanson
-suivante », « mets la musique en pause », « joue l'album … sur le Séjour ». What is wrong, with
-examples:
+the home: "next song", "pause the music", "what is playing", « chanson suivante », « joue l'album
+… sur le Séjour ». The numbers went up with the new requests, which read more of those sentences:
+"repeat this song", "restart this song", "clear the queue", "play Formidable next", "move the
+music to the kitchen". What is wrong, with examples:
 
-- **A word that is no room is sent as the room.** "mute the music player" (room `music player`),
-  "ungroup the speakers" (`speakers`), « baisse le son de la musique » (`musique`), « coupe le son
-  sur le lecteur de musique », « arrête la musique dans toutes les pièces » (`toutes les
-  pièces`). The home answers "no such speaker". 9 English and 15 French sentences of the Music
-  Assistant skill.
+- **A word that is no room was sent as the room** in 9 English and 15 French sentences of the
+  Music Assistant skill in 0.1.0 ("mute the music player", "ungroup the speakers", « baisse le
+  son de la musique », « coupe le son sur le lecteur de musique »). Now 2 and 2:
+
+  | Sent as the room | English, 0.1.0 | 0.2.0 | French, 0.1.0 | 0.2.0 |
+  | --- | --- | --- | --- | --- |
+  | the music or its player ("music player", "speakers", « musique », « lecteur de musique ») | 8 | 0 | 13 | 0 |
+  | a room with "speaker" around it ("Zoé Bérubé speaker", « enceinte le Séjour ») | 1 | 2 | 1 | 1 |
+  | « toutes les pièces » | | | 1 | 1 |
+
+  The words are a closed list (`slots.NOT_ROOMS`). "All rooms" is not in it on purpose
+  ([known issue 10](#known-issues)).
 - **"the tv" is read as a room**, in a home with Sonos and no media server: "what's playing on the
   tv" (16), "set the volume of the tv to 30" (12); « qu'est-ce qui passe sur la télé » (16),
-  « mets le volume de la télé à 30 » (32), « monte le son de la télé », « baisse le son de la
-  télé » (20), « mets la Cuisine sur la télé » (7, read as the TV input of the room "Cuisine").
-  A Sonos room can be called "TV", so the word is not refused.
-- **A neighbouring meaning.** "repeat this song" is sent as repeat all (4: the skill has no
-  repeat-one sentence), "which speakers are playing music" as what is playing (4), "play my
-  favorite music on shuffle" as shuffle on (1).
+  « mets le volume de la télé à 30 » (32). A Sonos room can be called "TV", so the word is not
+  refused.
+- **A screen's name is read as a room for a jump**: "go back 30 seconds on the French" (16
+  English, 76 French, where the measuring tool also put a word where a number goes and the skill
+  said the range it takes). In a home with Sonos only, a jump "on" a name is a jump in that room.
 - **All online: 8 English sentences of the Media skill**, "what's playing on the French tv": its
-  own intent does not match a screen name of two words and the sentence reaches this skill, which
-  asks the home for the room "French tv". 1 English sentence of the Music Assistant skill, "mute
-  the music in the Zoé Bérubé", is kept here because it names a room (the rule above).
-- **2 French sentences of the Volume skill**, in both kinds of home: « baisse le son de
-  Formidable », « baisse le volume de la lampe du salon ». The Volume skill's own line holds no
-  such name; "de …" reads as a room here.
-- The 2 French sentences of the Music Assistant skill answered with all online are a level slot
-  filled with a title (« mets le volume de la musique à Formidable »): this skill says that is no
-  volume. Not a sentence a person says.
+  own intent does not match a screen name of two words and the sentence reaches this skill. 16
+  more are the jump above, with a number the tool filled wrongly in that run. 3 sentences of the
+  Music Assistant skill are answered here because the core names no skill for them ("mute the
+  music in the Zoé Bérubé", "repeat the queue", "repeat this track").
+- **2 French sentences of the Volume skill**: « baisse le son de Formidable », « baisse le volume
+  de la lampe du salon ». "de …" reads as a room here.
+
+### Sentences that belong to another skill
+
+51 English and 40 French sentences written to look like this skill's and belong to another, or
+the reverse, in the three kinds of home (French with all online: before the last two fixes).
+
+| Sentence | No Sonos link | Sonos only | All online |
+| --- | --- | --- | --- |
+| "set a timer for 30 minutes", "set a pizza timer for twenty minutes", "cancel the timer", "restart the timer" | Timer | Timer | Timer |
+| "set a sleep timer for 30 minutes" (also "… in the kitchen"), "cancel the sleep timer", "how long is left on the sleep timer", "stop the music in 30 minutes" | Timer ("Sleep timer set for thirty minutes."), Media for the last; never this skill | this skill | this skill |
+| "set an alarm for 7 am", "wake me up in 30 minutes" | Alarm | Alarm | Alarm |
+| "turn off the light", "turn off the kitchen light", "turn on the light" | Home | no skill (no Home link) | Home |
+| "turn off the status light on the kitchen speaker", "turn off the status light in the kitchen", "turn off the sonos light" | not this skill | this skill | this skill |
+| "skip forward 30 seconds", "go back 10 seconds", "fast forward 2 minutes" | Media | no skill | Media |
+| "skip forward 30 seconds in the kitchen", "… in this song", "rewind 15 seconds on the sonos" | not this skill | this skill | this skill |
+| "what's the battery", "what is the battery level" | not this skill | no skill | no skill |
+| "what is the battery level of the kitchen", "what is the sonos battery level" | not this skill | this skill | this skill |
+| "turn up the bass", "more bass", "set the treble to 3" | not this skill | no skill | no skill |
+| "more bass in the kitchen", "set the bass to 5 on the sonos" | not this skill | this skill | this skill |
+| "turn it up", "volume up", "set the volume to 30" | Volume | Volume | Volume |
+| "lock the front door", "turn on the subwoofer", "turn on loudness" | Home | no skill | Home |
+| "lock the buttons on the kitchen speaker", "turn on the subwoofer in the living room", "turn on crossfade" | not this skill | this skill | this skill |
+| "add milk to the shopping list", "clear the shopping list", "move the meeting to the kitchen", "what's next on my calendar" | not this skill | no skill | no skill |
+| "pause the movie", "pause the tv" | Media | no skill | Media |
+
+In a home without a Sonos link this skill took none of the 91 sentences. With a Sonos link all 51
+English ones went where the table says. In French, with all online, « avance de 30 secondes dans
+la cuisine » went to the Media skill, whose own intent matches it first; nothing here can take it
+back. « avance de 30 secondes dans la chanson » went there too in that run and is kept here since
+(`test_a_jump_that_names_the_music_stays_here_with_music_assistant_online` in
+[`test/test_gate.py`](test/test_gate.py)); "add milk to the shopping list" was sent as two rooms
+to group and is kept away since (`sonos.group.blacklist`).
 
 ### What was changed because of these numbers
 
 - **The Music Assistant rule.** The first version handed back every sentence that does not say
   "Sonos" when Music Assistant is online, as the connector contract words it. 258 English and 408
-  French sentences then had no answer and 127 and 78 a wrong one. Now a sentence that names a
-  room and is not about starting music or skipping a track stays here, and so does what only a
-  Sonos does (`Intent.music_assistant_too`, `Intent.sonos_only`, `SonosSkill._ours`).
+  French sentences then had no answer and 127 and 78 a wrong one. Since 0.1.0 a sentence that
+  names a room and is not about starting music or skipping a track stays here, and so does what
+  only a Sonos does (`Intent.music_assistant_too`, `Intent.sonos_only`, `SonosSkill._ours`).
+- **The question to the core** (0.2.0, `SonosSkill._wanted_elsewhere`): a sentence is handed back
+  only when another skill would take it. English sentences without an answer: 45, then 0.
 - **Word lists** per intent, English and French: `.required` and `.blacklist`
   ([REFERENCE.md](REFERENCE.md#word-lists)), read by the stages and by `SonosSkill._kept_away`.
-  In a home with Sonos only they took the Home skill's sentences answered here from 33 to 0
-  ("turn off the lamps" was read as "turn off shuffle"), and the Media skill's from 41 to 28 in
-  English and 110 to 75 in French (« monte le son du film », « mets un film au hasard sur la
-  télé »).
+- **Words that are never a room** (0.2.0, `slots.NOT_ROOMS`).
+- **Who owns a sentence without a room** (0.2.0, `Intent.needs_room`, `Intent.needs_music`): a
+  light, buttons, a battery, bass, treble, loudness, a subwoofer, surround speakers, a line-in
+  and a jump are another skill's unless a room, Sonos or the music is named.
 - **A sentence is handed back in the letters it was said in** (`SonosSkill.pass_on`).
 - **The fallback refuses a room of more than five words** (`MAX_ROOM_WORDS`): "pause the music in
   the kitchen and then tell me the time" is no room.
@@ -365,34 +558,33 @@ examples:
 ## What was run
 
 All on one laptop, 2026-12-24, one pytest process at a time. No test was skipped in any run
-(the hubs' encoder was downloaded).
+(the hubs' encoder was downloaded). These are the runs of 0.2.0; the runs of 0.1.0 are in its
+[maintenance report](MAINTENANCE_REPORT.md#2026-12-24-version-010-the-first-release).
 
 | What | With | Result |
 | --- | --- | --- |
-| `pytest` (whole suite) | Python 3.12, current releases: thalovant-skillkit 0.44.0, ovos-core 3.8.1a1, ovos-padatious 2.3.9a1, ovos-m2v-pipeline 0.38.2a2 | 2,534 passed in 89 s |
-| `pytest` | Python 3.11, same releases | 2,534 passed in 101 s |
-| `pytest` | Python 3.14, same releases | 2,534 passed in 101 s |
-| `pytest` | Python 3.14, the hub's versions: thalovant-skillkit 0.43.1, ovos-core 3.7.5a1, ovos-padatious 2.3.2a1, ovos-m2v-pipeline 0.38.0a1, ovos-workshop 9.10.1a1 | 2,534 passed in 104 s |
-| `pytest` | Python 3.12, thalovant-skillkit 0.41.0, the lowest version `pyproject.toml` allows | 2,534 passed in 92 s |
-| the tests without a core | thalovant-skillkit 0.40.0 | 1,042 of 2,497 fail: `speakable()` takes no language there |
-| `.github/scripts/check_installed.py` | the built wheel, installed in a clean environment outside the checkout | 418 passed |
+| `pytest` (whole suite) | Python 3.12, current releases: thalovant-skillkit 0.44.0, ovos-core 3.8.1a1, ovos-padatious 2.3.9a1, ovos-m2v-pipeline 0.38.2a2, ovos-workshop 9.10.23a1 | 4,024 passed in 539 s. The longest test, the 5,002 French sentences in the hub's order, took 185 s |
+| `pytest --ignore test/test_parsing.py` | Python 3.12, thalovant-skillkit 0.41.0, the lowest version `pyproject.toml` allows | 4,000 passed in 90 s |
+| `python test/parsing.py --per-intent` | Python 3.14, the hub's versions: thalovant-skillkit 0.43.1, ovos-core 3.7.5a1, ovos-padatious 2.3.2a1, ovos-m2v-pipeline 0.38.0a1, ovos-workshop 9.10.1a1 | [the table above](#parsing) |
+| The README's examples, 48 English and 15 French, through a real core | the hub's versions | each sent the request the README says |
 | `ruff check .` | | clean |
 | `thalovant-skillkit check --no-fleet` | | ok: the skill keeps its contracts |
-| `thalovant-skillkit check --fleet-only` | the fleet's public sentence index | ok: no sentence here is another skill's. 2,443 notes (575 English, 616 French) that the fleet's classifier reads a sentence as another skill's; that classifier was trained without this skill and is not a stage of the hubs measured here |
-| `thalovant-skillkit check-artifacts`, `twine check --strict` | wheel and source archive | ok |
-| `python test/parsing.py` | the hub's versions | [the table above](#parsing) |
+| `thalovant-skillkit check --fleet-only` | the fleet's public sentence index | ok: no sentence here is another skill's. 1,797 notes (521 lines about English, 1,267 about French) that the fleet's classifier reads a sentence as another skill's; that classifier was trained without this skill and is not a stage of the hubs measured here |
+| `thalovant-skillkit check-artifacts` | the 0.2.0 wheel and source archive | ok |
+| `.github/scripts/check_installed.py` | the 0.2.0 wheel, installed in a clean environment outside the checkout | 792 passed in 90 s |
 
-The runs above were made on the code reviewed as 0.1.0a1. For 0.1.0 only the version number, the
-documents and one test of the release workflow changed: the whole suite was run again on Python
-3.12 with the current releases (2,535 passed), with `ruff check .`, `thalovant-skillkit check` and
-`check-artifacts` on the 0.1.0 wheel and source archive. The other rows were not repeated.
+Not run for 0.2.0:
 
-The checks of the pull request on GitHub run the same suite on Python 3.11, 3.12 and 3.14.
+- `pytest` on the hub's versions and on Python 3.11 and 3.14. The checks of the pull request on
+  GitHub run the whole suite on Python 3.11, 3.12 and 3.14 with the current releases.
+- `test/test_parsing.py` on thalovant-skillkit 0.41.0.
+- `twine check`: the release workflow runs it when a version is tagged.
 
 ## Technical debt
 
-- The fleet check wants the same files in every locale, so 812 word-list files of the 14 other
-  locales hold one comment line.
+- The kit's locale check wants the same files in every locale, so 1,540 word-list files of the 14
+  other locales hold one comment line and 476 intent files hold two
+  ([suggestion 10](SUGGESTIONS.md#10-let-a-locale-leave-an-intent-out)).
 - `connector.py`, `lines.py` and `slots.py` are in this repository; a hub's other connector skills
   would write the same. They belong in SkillKit once it has them.
 - The intent handler blocks while the home answers (known issue 6).

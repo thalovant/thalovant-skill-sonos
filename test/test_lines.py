@@ -21,7 +21,8 @@ SLOT = re.compile(r"\{(\w+)\}")
 #: Made-up values, with accents, that no intent line spells out.
 VALUES = {"album": "Racine carrée", "artist": "Zoé Bérubé", "speaker": "Cuisine", "group_speaker": "Séjour",
           "service": "Deezer", "playlist": "Soirée", "podcast": "Les Années lumière", "station": "FIP",
-          "track": "Formidable", "volume": "40", "detailed": "xyz"}
+          "track": "Formidable", "volume": "40", "detailed": "xyz", "minutes": "25", "hours": "2",
+          "seconds": "45", "level": "3", "query": "Papaoutai"}
 
 
 @pytest.fixture(scope="module")
@@ -63,10 +64,31 @@ def test_every_sentence_of_a_locale_reads_back_as_its_own_intent_with_its_slots(
     assert not wrong, wrong[:5]
 
 
+#: The intents of the second round. Nobody has written their sentences in a language other than
+#: English and French, and a sentence nobody checked is not published.
+SECOND_ROUND = {name for name in INTENTS if name.split(".")[1] in (
+    "sleep", "transfer", "seek", "bass", "treble", "loudness", "crossfade", "subwoofer", "surround",
+    "light", "buttons", "queue", "line", "battery")} | {"sonos.speech.level.intent",
+                                                         "sonos.repeat.one.intent"}
+
+
 @pytest.mark.parametrize("locale", LOCALES)
-def test_every_intent_can_be_reached_in_every_locale(locale) -> None:
+def test_every_intent_can_be_reached_in_every_locale_that_has_its_sentences(locale) -> None:
     """Each intent has at least one sentence the skill reads, published or handed back."""
-    assert {intent for intent, _ in published(locale)} == set(INTENTS)
+    assert len(SECOND_ROUND) == 34
+    expected = set(INTENTS) if locale in ("en-US", "fr-FR") else set(INTENTS) - SECOND_ROUND
+    assert {intent for intent, _ in published(locale)} == expected
+
+
+@pytest.mark.parametrize("locale", [name for name in LOCALES if name not in ("en-US", "fr-FR")])
+def test_an_intent_without_sentences_in_a_language_is_a_file_that_says_so(locale) -> None:
+    """The file is there because every locale carries every English file; it holds no sentence,
+    and it names the slots of the English one so the two can be compared."""
+    for name in sorted(SECOND_ROUND):
+        lines = (LOCALE / locale / "intents" / name).read_text(encoding="utf-8").splitlines()
+        assert lines and all(line.startswith("#") for line in lines), (locale, name)
+        english = (LOCALE / "en-US" / "intents" / name).read_text(encoding="utf-8")
+        assert set(SLOT.findall(" ".join(lines))) == set(SLOT.findall(english)), (locale, name)
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -164,6 +186,11 @@ def test_lines_only_made_of_slots_are_never_compiled(tmp_path) -> None:
      {"podcast": "99% Invisible", "speaker": "the kitchen"}),
     ("play the station KEXP 90.3 in the kitchen", "en-US", "sonos.station.intent",
      {"station": "KEXP 90.3", "speaker": "the kitchen"}),
+    # A minus written onto a figure is its sign: without it the bass would go up, not down.
+    ("set the bass to -5 in the living room", "en-US", "sonos.bass.set.intent",
+     {"level": "-5", "speaker": "the living room"}),
+    ("règle les basses à \u22125 dans le Séjour", "fr-FR", "sonos.bass.set.intent",
+     {"level": "\u22125", "speaker": "le Séjour"}),
     # French writes "de" as "d'" before a vowel: the same line reads both.
     ("mets l'album 21 d'Adele dans la cuisine", "fr-FR", "sonos.album.intent",
      {"album": "21", "artist": "Adele", "speaker": "la cuisine"}),

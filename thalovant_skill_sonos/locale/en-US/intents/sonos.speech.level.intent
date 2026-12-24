@@ -1,0 +1,4 @@
+set (the | ) (speech enhancement | speech level | dialog level | dialogue level) (to | to level | at level) {level} (on | in) {speaker}
+set (the | ) (speech enhancement | speech level | dialog level | dialogue level) (on | in | of) {speaker} (to | to level | at level) {level}
+set (the | ) sonos (speech enhancement | speech level | dialog level | dialogue level) (to | to level | at level) {level}
+set (the | ) (speech enhancement | speech level | dialog level | dialogue level) (to | to level | at level) {level} on (the | ) sonos
