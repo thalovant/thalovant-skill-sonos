@@ -5,8 +5,10 @@ do, and what it would change. None is done.
 
 ## 1. Test against a real hub, bridge and speaker
 
-- **Problem.** Every test speaks to a simulated router (`test/house.py`). No request of this skill
-  has reached a real home bridge or a speaker.
+- **Problem.** Every test speaks to a simulated router (`test/house.py`). Version 0.1.0 was asked
+  25 questions in one real household, which found three things no test had
+  ([the audit](AUDIT.md#asked-of-a-real-household)). No request 0.2.0 added has reached a real
+  home bridge or a speaker.
 - **Proposal.** Install the release on one hub, link one home with a Sonos connector, and say
   one sentence per row of [the table](REFERENCE.md#sentences-and-requests) to one speaker. Record
   what the bridge answered beside each row.
@@ -37,20 +39,23 @@ do, and what it would change. None is done.
   home's room names for the one request.
 - **Impact.** The shortest way to say it works.
 
-## 4. Sentences for the queue, repeat one, and the speech level
+## 4. Sentences in the 14 other locales for what 0.2.0 added
 
-- **Problem.** The connector has `play_media` with `enqueue: next | add`, `repeat` with `one`, and
-  `home_theater` with `level`; the skill has no sentence for them. "Repeat this song", handed back
-  by the Music Assistant skill in a home without it, is read as repeat all. "Add Formidable to the
-  queue" is handed back to the other skills.
-- **Proposal.** Three intents in English and French first (`sonos.queue.add`, `sonos.repeat.one`,
-  `sonos.speech.level`), with their rows in `INTENTS`. The 14 other locales need a translator.
-- **Impact.** Every verb value of the connector can be said.
+- **Problem.** The sleep timer, the jump in a track, bass and treble, loudness, crossfade, the
+  subwoofer, the surround speakers, the status light, the buttons, the queue, the line-in, the
+  battery, moving the music, repeat one and the speech level can be said in English and French
+  only. In the 14 other locales their 34 intent files hold no sentence
+  ([why](REFERENCE.md#languages)).
+- **Proposal.** A person who speaks the language writes the sentences, with the slots the file's
+  second comment line names, and the word "Sonos" form of each line that ends in a room. A
+  `.required` list comes with them (suggestion 6): the gate that keeps "turn off the light" away
+  works on the request, but the word list is what keeps a stage's far guess away.
+- **Impact.** The same requests in every language the skill ships.
 
-## 5. Translate the 46 English lines of the 14 other locales
+## 5. Translate the 136 English lines of the 14 other locales
 
-- **Problem.** The short confirmations ("Paused.", "Night sound is on for …") are English in 14
-  locales, and 19 failure lines say only that something failed
+- **Problem.** The short confirmations ("Paused.", "Night sound is on for …") and every answer
+  0.2.0 added are English in 14 locales, and 14 failure lines say only that something failed
   ([the list](REFERENCE.md#languages)).
 - **Proposal.** A person who speaks the language replaces the line under each
   `# English: no translation yet` comment. `thalovant-skillkit check` then checks the placeholders.
@@ -84,3 +89,69 @@ do, and what it would change. None is done.
 - **Proposal.** The router's stamp could carry, per request, which connector owns the room that
   was said, resolved at home.
 - **Impact.** The room decides, for every sentence, and "Sonos" never has to be said.
+
+## 9. Put "who else would take this sentence?" in the kit
+
+- **Problem.** A handed-back sentence has no second chance. This skill now asks the core first
+  (`SonosSkill._wanted_elsewhere`, [how](REFERENCE.md#asking-who-else-would-answer)), with its own
+  code: the session of its own, the stages to ask, the wait, the rest after a silence. Every
+  skill that shares sentences with another one has the same question.
+- **Proposal.** `thalovant_skillkit.handback` offers it (`would_be_taken(message)`), and
+  `hand_back` can be told to ask before it replays. The kit can then also learn the answer the
+  question cannot give today: a skill that matches and then hands back itself.
+- **Impact.** One tested implementation; no skill hands a sentence to nobody.
+
+## 10. Let a locale leave an intent out
+
+- **Problem.** The kit's locale check wants every locale to carry every file of `en-US`, with the
+  same slots. A request that has sentences in two languages therefore needs 14 files that hold
+  only comments, per intent (476 here), and the core writes one warning per such file and loaded
+  language when the skill starts.
+- **Proposal.** `supported.json` names, per locale, the intents it has; the check compares slots
+  only for those.
+- **Impact.** No empty files, no warnings at start, and a reader of a locale folder sees what the
+  language can say.
+
+## 11. A request for every room at once
+
+- **Problem.** "Stop the music in all rooms", « arrête la musique dans toutes les pièces » are sent
+  with a room called "all rooms"; the home answers that it has no such speaker. Refusing the
+  words in the skill would only change which line says no.
+- **Proposal.** The connector's `target` gets a value for every room (the specification decides
+  its name); the skill then sends it for "all rooms", "everywhere", « toutes les pièces »,
+  « partout ».
+- **Impact.** One of the most common ways to say "stop" works.
+
+## 12. Measure French beside the other skills with all links online
+
+- **Problem.** For 0.2.0 the measurement beside the six other skills was finished in English and
+  for a Sonos-only home in French. The French run with every link online was stopped to release
+  the version, so the 199 French sentences 0.1.0 handed to nobody were not counted again
+  ([AUDIT.md](AUDIT.md#beside-the-other-skills-of-a-hub)).
+- **Proposal.** Run the measurement again for French with all online, and the other skills'
+  sentences in both languages on the released code. Record the numbers in the audit.
+- **Impact.** Says whether French has sentences left without an answer, and which.
+
+## 13. Fewer sentences per intent file
+
+- **Problem.** The English intent lines of 0.2.0 stand for 3,767 sentences and the French ones
+  for 5,002 (0.1.0: 1,207 and 1,259). The French sleep-timer file alone stands for 1,260: three
+  verbs, two articles, three names for the timer, two prepositions, and each form again with
+  "Sonos". The template engine is trained on every one of them at each start of the skill, and
+  the suite sends each through a real core. How long a hub takes to load the skill was not
+  measured.
+- **Proposal.** Measure the load time on a hub. If it matters, keep one wording per line where
+  the template engine reads the others anyway, and check with `python test/parsing.py` that
+  every hard case still ends right.
+- **Impact.** A shorter start of the skill and a shorter test run.
+
+## 14. Rooms said with "speaker" by another skill's sentence, and a jump with a media server online
+
+- **Problem.** Two small leftovers of the measurement: a room handed back as "the Zoé Bérubé
+  speaker" is sent whole (2 English sentences of the Music Assistant skill), and "go back 10
+  seconds on the Living Room" or « avance de 30 secondes dans la cuisine » with a media server
+  online goes to the Media skill, whose own intent matches first.
+- **Proposal.** For the first, drop a trailing "speaker" only when the home answers that no room
+  has that name (the second request the skill already knows how to send). For the second, the
+  Media skill would hand back a jump that names a room it has no screen in.
+- **Impact.** A handful of sentences.

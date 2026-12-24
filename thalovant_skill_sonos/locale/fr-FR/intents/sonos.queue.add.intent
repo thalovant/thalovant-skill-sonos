@@ -1,0 +1,13 @@
+ajoute {query} à la file (d'attente | de lecture) (sur | dans | de | du) {speaker}
+mets {query} dans la file (d'attente | de lecture) (sur | dans | de | du) {speaker}
+ajoute (la chanson | le morceau) {track} à la file (d'attente | de lecture) (sur | dans | de | du) {speaker}
+ajoute l'album {album} à la file (d'attente | de lecture)
+ajoute l'album {album} à la file (d'attente | de lecture) (sur | dans | de | du) {speaker}
+ajoute la playlist {playlist} à la file (d'attente | de lecture)
+ajoute la playlist {playlist} à la file (d'attente | de lecture) (sur | dans | de | du) {speaker}
+ajoute {query} à la file (d'attente | de lecture) (du | des) sonos
+ajoute {query} à la file (d'attente | de lecture) sur (le | ) sonos
+mets {query} dans la file (d'attente | de lecture) sur (le | ) sonos
+ajoute (la chanson | le morceau) {track} à la file (d'attente | de lecture) sur (le | ) sonos
+ajoute l'album {album} à la file (d'attente | de lecture) sur (le | ) sonos
+ajoute la playlist {playlist} à la file (d'attente | de lecture) sur (le | ) sonos

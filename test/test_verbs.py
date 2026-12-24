@@ -180,6 +180,212 @@ ROWS = [
     ("sonos.discovery", "fr-FR", "liste mes enceintes sonos", "targets", {}),
     ("sonos.service", "en-US", "list my music services", "sources", {}),
     ("sonos.service", "fr-FR", "quels sont mes services de musique", "sources", {}),
+    # -- repeat one, speech level, the queue (left without a sentence in round 1) ----------------
+    ("sonos.repeat.one", "en-US", "repeat this song in the kitchen", "repeat",
+     {"target": KITCHEN, "value": "one"}),
+    ("sonos.repeat.one", "en-US", "put this track on repeat", "repeat", {"value": "one"}),
+    ("sonos.repeat.one", "fr-FR", "répète cette chanson dans la cuisine", "repeat",
+     {"target": CUISINE, "value": "one"}),
+    ("sonos.repeat.one", "fr-FR", "joue ce morceau en boucle", "repeat", {"value": "one"}),
+    ("sonos.speech.level", "en-US", "set speech enhancement to 2 in the living room", "home_theater",
+     {"target": {"name": "living room"}, "value": "speech_on", "level": 2}),
+    ("sonos.speech.level", "en-US", "set the dialog level of the living room to level three",
+     "home_theater", {"target": {"name": "living room"}, "value": "speech_on", "level": 3}),
+    ("sonos.speech.level", "fr-FR", "règle l'amélioration vocale à 3 dans le séjour", "home_theater",
+     {"target": SEJOUR, "value": "speech_on", "level": 3}),
+    ("sonos.queue.add", "en-US", "add Formidable to the queue in the kitchen", "play_media",
+     {"target": KITCHEN, "media": {"query": "Formidable", "enqueue": "add"}}),
+    ("sonos.queue.add", "en-US", "add the album Rumours to the queue", "play_media",
+     {"media": {"query": "Rumours", "type": "album", "enqueue": "add"}}),
+    ("sonos.queue.add", "en-US", "queue up Hey Ya! in the kitchen", "play_media",
+     {"target": KITCHEN, "media": {"query": "Hey Ya!", "enqueue": "add"}}),
+    ("sonos.queue.add", "fr-FR", "ajoute Formidable à la file d'attente dans la cuisine", "play_media",
+     {"target": CUISINE, "media": {"query": "Formidable", "enqueue": "add"}}),
+    ("sonos.queue.add", "fr-FR", "ajoute l'album Racine carrée à la file de lecture", "play_media",
+     {"media": {"query": "Racine carrée", "type": "album", "enqueue": "add"}}),
+    ("sonos.queue.next", "en-US", "play Formidable next in the kitchen", "play_media",
+     {"target": KITCHEN, "media": {"query": "Formidable", "enqueue": "next"}}),
+    ("sonos.queue.next", "en-US", "play the song Formidable next", "play_media",
+     {"media": {"query": "Formidable", "type": "track", "enqueue": "next"}}),
+    ("sonos.queue.next", "fr-FR", "joue Formidable juste après dans la cuisine", "play_media",
+     {"target": CUISINE, "media": {"query": "Formidable", "enqueue": "next"}}),
+    ("sonos.queue.next", "fr-FR", "mets Formidable en prochaine chanson", "play_media",
+     {"media": {"query": "Formidable", "enqueue": "next"}}),
+    ("sonos.queue.next.up", "en-US", "what is playing next in the kitchen", "queue_next_up",
+     {"target": KITCHEN}),
+    ("sonos.queue.next.up", "en-US", "what is the next song", "queue_next_up", {}),
+    ("sonos.queue.next.up", "fr-FR", "qu'est-ce qui joue ensuite dans la cuisine", "queue_next_up",
+     {"target": CUISINE}),
+    ("sonos.queue.next.up", "fr-FR", "quelle est la prochaine chanson", "queue_next_up", {}),
+    ("sonos.queue.clear", "en-US", "clear the queue in the kitchen", "queue_clear", {"target": KITCHEN}),
+    ("sonos.queue.clear", "en-US", "empty the queue", "queue_clear", {}),
+    ("sonos.queue.clear", "fr-FR", "vide la file d'attente de la cuisine", "queue_clear",
+     {"target": CUISINE}),
+    # -- sleep timer -----------------------------------------------------------------------------
+    ("sonos.sleep.set", "en-US", "set a sleep timer for 30 minutes", "sleep_timer", {"minutes": 30}),
+    ("sonos.sleep.set", "en-US", "set the sleep timer for an hour in the kitchen", "sleep_timer",
+     {"target": KITCHEN, "minutes": 60}),
+    ("sonos.sleep.set", "en-US", "set a sleep timer on the kitchen for half an hour", "sleep_timer",
+     {"target": KITCHEN, "minutes": 30}),
+    ("sonos.sleep.set", "fr-FR", "mets une minuterie de sommeil de 45 minutes dans la cuisine",
+     "sleep_timer", {"target": CUISINE, "minutes": 45}),
+    ("sonos.sleep.set", "fr-FR", "règle la minuterie de veille à une heure", "sleep_timer",
+     {"minutes": 60}),
+    ("sonos.sleep.set", "fr-FR", "programme une minuterie de mise en veille de quatre-vingt-dix minutes sur le séjour",
+     "sleep_timer", {"target": SEJOUR, "minutes": 90}),
+    # « de une heure » is never said: the shortened forms are lines of their own, with no slot.
+    ("sonos.sleep.set", "fr-FR", "mets une minuterie de sommeil d'une demi-heure", "sleep_timer",
+     {"minutes": 30}),
+    ("sonos.sleep.set", "fr-FR", "Mets une minuterie de sommeil d’une heure dans la cuisine", "sleep_timer",
+     {"target": CUISINE, "minutes": 60}),
+    ("sonos.sleep.set", "fr-FR", "règle la minuterie de veille d'une demi-heure sur sonos", "sleep_timer",
+     {"minutes": 30}),
+    ("sonos.sleep.after", "en-US", "stop the music in 20 minutes", "sleep_timer", {"minutes": 20}),
+    ("sonos.sleep.after", "en-US", "turn off the music in the kitchen in two hours", "sleep_timer",
+     {"target": KITCHEN, "minutes": 120}),
+    ("sonos.sleep.after", "fr-FR", "arrête la musique dans une demi-heure", "sleep_timer",
+     {"minutes": 30}),
+    ("sonos.sleep.after", "fr-FR", "coupe la musique dans la cuisine dans 10 minutes", "sleep_timer",
+     {"target": CUISINE, "minutes": 10}),
+    ("sonos.sleep.cancel", "en-US", "cancel the sleep timer", "sleep_timer", {"minutes": 0}),
+    ("sonos.sleep.cancel", "en-US", "turn off the sleep timer in the kitchen", "sleep_timer",
+     {"target": KITCHEN, "minutes": 0}),
+    ("sonos.sleep.cancel", "fr-FR", "annule la minuterie de sommeil", "sleep_timer", {"minutes": 0}),
+    ("sonos.sleep.cancel", "fr-FR", "désactive la minuterie de veille dans la cuisine", "sleep_timer",
+     {"target": CUISINE, "minutes": 0}),
+    ("sonos.sleep.status", "en-US", "how long is left on the sleep timer", "sleep_timer_status", {}),
+    ("sonos.sleep.status", "en-US", "is a sleep timer set in the kitchen", "sleep_timer_status",
+     {"target": KITCHEN}),
+    ("sonos.sleep.status", "fr-FR", "combien de temps reste-t-il sur la minuterie de sommeil",
+     "sleep_timer_status", {}),
+    ("sonos.sleep.status", "fr-FR", "quand est-ce que la musique s'arrête dans la cuisine",
+     "sleep_timer_status", {"target": CUISINE}),
+    # -- moving the music ------------------------------------------------------------------------
+    ("sonos.transfer", "en-US", "move the music from the kitchen to the bedroom", "transfer",
+     {"target": {"name": "bedroom"}, "other": KITCHEN}),
+    ("sonos.transfer", "en-US", "transfer the music to the kitchen", "transfer", {"target": KITCHEN}),
+    ("sonos.transfer", "en-US", "move the music to the kitchen", "transfer", {"target": KITCHEN}),
+    ("sonos.transfer", "en-US", "move the music here", "transfer", {}),
+    ("sonos.transfer", "en-US", "bring the music from the kitchen here", "transfer", {"other": KITCHEN}),
+    ("sonos.transfer", "fr-FR", "déplace la musique de la cuisine vers le séjour", "transfer",
+     {"target": SEJOUR, "other": CUISINE}),
+    ("sonos.transfer", "fr-FR", "transfère la musique sur le séjour", "transfer", {"target": SEJOUR}),
+    ("sonos.transfer", "fr-FR", "mets la musique ici", "transfer", {}),
+    # -- inside a title --------------------------------------------------------------------------
+    ("sonos.seek.forward", "en-US", "skip forward 30 seconds in the kitchen", "seek",
+     {"target": KITCHEN, "value": "forward", "seconds": 30}),
+    ("sonos.seek.forward", "en-US", "fast forward two minutes in this song", "seek",
+     {"value": "forward", "seconds": 120}),
+    ("sonos.seek.forward", "en-US", "fast forward the song", "seek", {"value": "forward"}),
+    ("sonos.seek.forward", "fr-FR", "avance de 30 secondes dans la cuisine", "seek",
+     {"target": CUISINE, "value": "forward", "seconds": 30}),
+    ("sonos.seek.forward", "fr-FR", "avance rapide d'une minute dans cette chanson", "seek",
+     {"value": "forward", "seconds": 60}),
+    ("sonos.seek.back", "en-US", "go back 15 seconds in the kitchen", "seek",
+     {"target": KITCHEN, "value": "back", "seconds": 15}),
+    ("sonos.seek.back", "en-US", "rewind the song a minute", "seek", {"value": "back", "seconds": 60}),
+    ("sonos.seek.back", "fr-FR", "recule de 10 secondes dans la cuisine", "seek",
+     {"target": CUISINE, "value": "back", "seconds": 10}),
+    ("sonos.seek.back", "fr-FR", "rembobine la chanson de vingt secondes", "seek",
+     {"value": "back", "seconds": 20}),
+    ("sonos.seek.restart", "en-US", "restart the song in the kitchen", "seek",
+     {"target": KITCHEN, "value": "restart"}),
+    ("sonos.seek.restart", "en-US", "play this track from the beginning", "seek", {"value": "restart"}),
+    ("sonos.seek.restart", "fr-FR", "recommence la chanson dans la cuisine", "seek",
+     {"target": CUISINE, "value": "restart"}),
+    ("sonos.seek.restart", "fr-FR", "remets le morceau au début", "seek", {"value": "restart"}),
+    # -- bass and treble -------------------------------------------------------------------------
+    ("sonos.bass.set", "en-US", "set the bass to 5 in the kitchen", "tone",
+     {"target": KITCHEN, "setting": "bass", "value": 5, "mode": "absolute"}),
+    ("sonos.bass.set", "fr-FR", "règle les basses à 4 dans la cuisine", "tone",
+     {"target": CUISINE, "setting": "bass", "value": 4, "mode": "absolute"}),
+    ("sonos.bass.set", "en-US", "set the bass to -5 in the kitchen", "tone",
+     {"target": KITCHEN, "setting": "bass", "value": -5, "mode": "absolute"}),
+    ("sonos.bass.set", "fr-FR", "règle les basses à \u22125 dans la cuisine", "tone",
+     {"target": CUISINE, "setting": "bass", "value": -5, "mode": "absolute"}),
+    ("sonos.bass.up", "en-US", "turn up the bass in the kitchen", "tone",
+     {"target": KITCHEN, "setting": "bass", "value": 2, "mode": "relative"}),
+    ("sonos.bass.up", "en-US", "more bass on the sonos", "tone",
+     {"setting": "bass", "value": 2, "mode": "relative"}),
+    ("sonos.bass.up", "fr-FR", "monte les graves dans la cuisine", "tone",
+     {"target": CUISINE, "setting": "bass", "value": 2, "mode": "relative"}),
+    ("sonos.bass.down", "en-US", "lower the bass in the kitchen", "tone",
+     {"target": KITCHEN, "setting": "bass", "value": -2, "mode": "relative"}),
+    ("sonos.bass.down", "fr-FR", "baisse les basses du séjour", "tone",
+     {"target": SEJOUR, "setting": "bass", "value": -2, "mode": "relative"}),
+    ("sonos.treble.set", "en-US", "set the treble of the kitchen to minus three", "tone",
+     {"target": KITCHEN, "setting": "treble", "value": -3, "mode": "absolute"}),
+    ("sonos.treble.set", "fr-FR", "mets les aigus du séjour à moins 2", "tone",
+     {"target": SEJOUR, "setting": "treble", "value": -2, "mode": "absolute"}),
+    ("sonos.treble.up", "en-US", "turn the treble up in the kitchen", "tone",
+     {"target": KITCHEN, "setting": "treble", "value": 2, "mode": "relative"}),
+    ("sonos.treble.up", "fr-FR", "augmente les aigus sur le séjour", "tone",
+     {"target": SEJOUR, "setting": "treble", "value": 2, "mode": "relative"}),
+    ("sonos.treble.down", "en-US", "less treble in the kitchen", "tone",
+     {"target": KITCHEN, "setting": "treble", "value": -2, "mode": "relative"}),
+    ("sonos.treble.down", "fr-FR", "moins d'aigus dans la cuisine", "tone",
+     {"target": CUISINE, "setting": "treble", "value": -2, "mode": "relative"}),
+    # -- sound options ---------------------------------------------------------------------------
+    ("sonos.loudness.on", "en-US", "turn on loudness in the kitchen", "sound_option",
+     {"target": KITCHEN, "setting": "loudness", "value": "on"}),
+    ("sonos.loudness.on", "fr-FR", "active le loudness dans la cuisine", "sound_option",
+     {"target": CUISINE, "setting": "loudness", "value": "on"}),
+    ("sonos.loudness.off", "en-US", "disable the loudness in the kitchen", "sound_option",
+     {"target": KITCHEN, "setting": "loudness", "value": "off"}),
+    ("sonos.loudness.off", "fr-FR", "désactive le loudness sur le séjour", "sound_option",
+     {"target": SEJOUR, "setting": "loudness", "value": "off"}),
+    ("sonos.crossfade.on", "en-US", "turn on crossfade", "sound_option",
+     {"setting": "crossfade", "value": "on"}),
+    ("sonos.crossfade.on", "fr-FR", "active le fondu enchaîné", "sound_option",
+     {"setting": "crossfade", "value": "on"}),
+    ("sonos.crossfade.off", "en-US", "turn off cross fade in the kitchen", "sound_option",
+     {"target": KITCHEN, "setting": "crossfade", "value": "off"}),
+    ("sonos.crossfade.off", "fr-FR", "désactive le fondu enchaîné dans la cuisine", "sound_option",
+     {"target": CUISINE, "setting": "crossfade", "value": "off"}),
+    ("sonos.subwoofer.on", "en-US", "turn on the subwoofer in the living room", "sound_option",
+     {"target": {"name": "living room"}, "setting": "subwoofer", "value": "on"}),
+    ("sonos.subwoofer.on", "fr-FR", "allume le caisson de basses du séjour", "sound_option",
+     {"target": SEJOUR, "setting": "subwoofer", "value": "on"}),
+    ("sonos.subwoofer.off", "en-US", "turn off the sub of the living room", "sound_option",
+     {"target": {"name": "living room"}, "setting": "subwoofer", "value": "off"}),
+    ("sonos.subwoofer.off", "fr-FR", "éteins le caisson de basses dans le séjour", "sound_option",
+     {"target": SEJOUR, "setting": "subwoofer", "value": "off"}),
+    ("sonos.surround.on", "en-US", "enable surround sound in the living room", "sound_option",
+     {"target": {"name": "living room"}, "setting": "surround", "value": "on"}),
+    ("sonos.surround.on", "fr-FR", "active le son surround dans le séjour", "sound_option",
+     {"target": SEJOUR, "setting": "surround", "value": "on"}),
+    ("sonos.surround.off", "en-US", "turn off the surround speakers in the living room", "sound_option",
+     {"target": {"name": "living room"}, "setting": "surround", "value": "off"}),
+    ("sonos.surround.off", "fr-FR", "coupe les enceintes surround du séjour", "sound_option",
+     {"target": SEJOUR, "setting": "surround", "value": "off"}),
+    # -- the speaker itself ----------------------------------------------------------------------
+    ("sonos.light.on", "en-US", "turn on the light on the kitchen speaker", "device_option",
+     {"target": KITCHEN, "setting": "status_light", "value": "on"}),
+    ("sonos.light.on", "fr-FR", "allume la led de l'enceinte cuisine", "device_option",
+     {"target": CUISINE, "setting": "status_light", "value": "on"}),
+    ("sonos.light.off", "en-US", "turn off the status light in the kitchen", "device_option",
+     {"target": KITCHEN, "setting": "status_light", "value": "off"}),
+    ("sonos.light.off", "fr-FR", "éteins le voyant de la cuisine", "device_option",
+     {"target": CUISINE, "setting": "status_light", "value": "off"}),
+    ("sonos.buttons.lock", "en-US", "lock the buttons of the kitchen", "device_option",
+     {"target": KITCHEN, "setting": "buttons", "value": "off"}),
+    ("sonos.buttons.lock", "fr-FR", "verrouille les boutons de la cuisine", "device_option",
+     {"target": CUISINE, "setting": "buttons", "value": "off"}),
+    ("sonos.buttons.unlock", "en-US", "unlock the touch controls on the kitchen speaker", "device_option",
+     {"target": KITCHEN, "setting": "buttons", "value": "on"}),
+    ("sonos.buttons.unlock", "fr-FR", "déverrouille les commandes tactiles sur le séjour", "device_option",
+     {"target": SEJOUR, "setting": "buttons", "value": "on"}),
+    ("sonos.line.in", "en-US", "switch the kitchen to line in", "line_in", {"target": KITCHEN}),
+    ("sonos.line.in", "en-US", "play the line in of the bedroom in the kitchen", "line_in",
+     {"target": KITCHEN, "from": {"name": "bedroom"}}),
+    ("sonos.line.in", "fr-FR", "passe la cuisine sur l'entrée ligne", "line_in", {"target": CUISINE}),
+    ("sonos.line.in", "fr-FR", "joue l'entrée ligne du séjour dans la cuisine", "line_in",
+     {"target": CUISINE, "from": SEJOUR}),
+    ("sonos.battery", "en-US", "what is the battery level of the kitchen", "battery", {"target": KITCHEN}),
+    ("sonos.battery", "en-US", "is the kitchen charging", "battery", {"target": KITCHEN}),
+    ("sonos.battery", "fr-FR", "quel est le niveau de batterie de la cuisine", "battery",
+     {"target": CUISINE}),
+    ("sonos.battery", "fr-FR", "est-ce que la cuisine est en charge", "battery", {"target": CUISINE}),
 ]
 
 
@@ -294,4 +500,60 @@ def test_a_speech_level_goes_only_with_speech_on() -> None:
 
 def test_which_verbs_change_something() -> None:
     assert {verb for verb, mutating in verbs.VERBS.items() if not mutating} == {
-        "now_playing", "speaker_info", "targets", "sources"}
+        "now_playing", "speaker_info", "targets", "sources", "sleep_timer_status", "queue_next_up",
+        "battery"}
+
+
+def test_a_title_for_the_queue_says_where_it_goes_and_its_kind_only_when_one_was_said() -> None:
+    assert verbs.play("Formidable", None, "cuisine", enqueue="next").args == {
+        "target": CUISINE, "media": {"query": "Formidable", "enqueue": "next"}}
+    assert verbs.play("Rumours", "album", enqueue="add").args == {
+        "media": {"query": "Rumours", "type": "album", "enqueue": "add"}}
+    with pytest.raises(InvalidArgument):
+        verbs.play("Formidable", None, enqueue="later")
+
+
+def test_a_sleep_timer_stays_inside_the_contract() -> None:
+    assert verbs.sleep_timer(0, None).args == {"minutes": 0}
+    assert verbs.sleep_timer(1439, "séjour").args == {"target": SEJOUR, "minutes": 1439}
+    for bad in (-1, 1440, 30.5, True, "30"):
+        with pytest.raises(InvalidArgument):
+            verbs.sleep_timer(bad, None)
+
+
+def test_a_jump_stays_inside_the_contract() -> None:
+    assert verbs.seek("forward", None).args == {"value": "forward"}
+    assert verbs.seek("back", "séjour", 3600).args == {"target": SEJOUR, "value": "back", "seconds": 3600}
+    assert verbs.seek("restart", None).args == {"value": "restart"}
+    for value, seconds in (("forward", 0), ("back", 3601), ("forward", 1.5), ("forward", True),
+                           ("restart", 30), ("sideways", 30)):
+        with pytest.raises(InvalidArgument):
+            verbs.seek(value, None, seconds)
+
+
+def test_bass_and_treble_stay_inside_the_contract() -> None:
+    assert verbs.tone("bass", -10, "séjour").args == {
+        "target": SEJOUR, "setting": "bass", "value": -10, "mode": "absolute"}
+    assert verbs.tone("treble", 2, None, relative=True).args == {
+        "setting": "treble", "value": 2, "mode": "relative"}
+    for setting, value in (("bass", 11), ("treble", -11), ("bass", 2.5), ("bass", True), ("mid", 0)):
+        with pytest.raises(InvalidArgument):
+            verbs.tone(setting, value, None)
+
+
+def test_an_option_is_one_the_contract_knows() -> None:
+    assert verbs.sound_option("crossfade", True).args == {"setting": "crossfade", "value": "on"}
+    assert verbs.device_option("buttons", False, "séjour").args == {
+        "target": SEJOUR, "setting": "buttons", "value": "off"}
+    with pytest.raises(InvalidArgument):
+        verbs.sound_option("status_light", True)
+    with pytest.raises(InvalidArgument):
+        verbs.device_option("loudness", True)
+
+
+def test_a_transfer_and_a_line_in_name_their_other_room_in_the_contract_s_own_key() -> None:
+    assert verbs.transfer("séjour", "cuisine").args == {"target": SEJOUR, "other": CUISINE}
+    assert verbs.transfer().args == {}
+    assert verbs.line_in("cuisine", "séjour").args == {"target": CUISINE, "from": SEJOUR}
+    assert verbs.line_in("cuisine").named == ["cuisine"]
+    assert verbs.line_in(None, "séjour").named == ["séjour"]

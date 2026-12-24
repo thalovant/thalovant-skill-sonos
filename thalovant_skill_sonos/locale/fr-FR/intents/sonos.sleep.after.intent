@@ -1,0 +1,8 @@
+(arrête | coupe | éteins) la musique dans {minutes} (minute | minutes)
+(arrête | coupe | éteins) la musique dans {hours} (heure | heures)
+(arrête | coupe | éteins) la musique (sur | dans) {speaker} dans {minutes} (minute | minutes)
+(arrête | coupe | éteins) la musique (sur | dans) {speaker} dans {hours} (heure | heures)
+(arrête | coupe | éteins) la musique dans {minutes} (minute | minutes) (sur | dans) {speaker}
+(arrête | coupe | éteins) la musique dans {hours} (heure | heures) (sur | dans) {speaker}
+(arrête | coupe | éteins) (le | les) sonos dans {minutes} (minute | minutes)
+(arrête | coupe | éteins) (le | les) sonos dans {hours} (heure | heures)

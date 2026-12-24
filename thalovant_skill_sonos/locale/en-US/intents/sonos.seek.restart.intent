@@ -1,0 +1,6 @@
+restart (the | this) (song | track) (on | in) {speaker}
+start (the | this) (song | track) over (on | in) {speaker}
+play (the | this) (song | track) from the (beginning | start) (on | in) {speaker}
+restart (the | this) (song | track) on (the | ) sonos
+start (the | this) (song | track) over on (the | ) sonos
+play (the | this) (song | track) from the (beginning | start) on (the | ) sonos

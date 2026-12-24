@@ -47,6 +47,49 @@ Spotify»), which goes to the request's `provider`.
 A volume or mute sentence with no room is about the device you are talking to. Name the room or
 say "Sonos": "turn up the volume in the kitchen", "turn down the Sonos".
 
+## "Set a timer for 30 minutes" did not set a sleep timer.
+
+That sentence is the Timer skill's. Say "sleep timer", or what you want: "set a sleep timer for 30
+minutes", "stop the music in 30 minutes", « arrête la musique dans 30 minutes ». In a home without
+a Sonos link both are handed back, and "set a sleep timer for 30 minutes" becomes a timer named
+"sleep".
+
+## "Turn off the light" did nothing on the speaker.
+
+A light, a battery, buttons, bass, treble, loudness, a subwoofer: with no speaker named these are
+another skill's sentences, or nobody's, and this skill hands them back. Name the room or say
+"Sonos": "turn off the status light on the kitchen speaker", "what is the Sonos battery level",
+"more bass in the living room". A sleep timer and crossfade do not need a room.
+
+## "Skip forward 30 seconds" did not move the song.
+
+Without a room, "Sonos" or a word for the music, that sentence is about a video in a home with a
+screen, and this skill hands it back. Say "skip forward 30 seconds in the kitchen", "skip forward
+30 seconds in this song", "go back 15 seconds on the Sonos".
+
+## "Skip the song" on a radio answered that it can't be skipped.
+
+A radio station has no next song and no position to move in, and the speaker says so before
+anything is sent. The same answer comes for a jump forward or back; for shuffle, repeat or
+crossfade on a source that does not take them the answer is "What is playing in … does not allow
+that." Pause and stop work on a radio.
+
+## « Dans le bureau » did not find my room named "Office".
+
+The room is sent to your home as you said it, without its article, with the language you spoke.
+This skill has no table that turns « bureau » into "Office": it runs on a hub that serves many
+homes and does not know yours. Finding the room is the home bridge's part: update the bridge to
+0.8.1 or newer, which finds a room said in another language, and put your household's own words
+for its rooms in the bridge's `[adapters.sonos.room_names]` setting.
+
+## Why does my language have intent files with no sentence in them?
+
+The sentences for what 0.2.0 added (sleep timer, bass, queue, battery and the others) exist in
+English and French. Nobody has written them in the 14 other languages, and a machine translation
+is not published as something a person says. The files are there because the kit's check wants
+every language to carry every file; a file with no sentence registers nothing. To add a language,
+replace the two comment lines of the file with sentences that use the same slots.
+
 ## Where do I set the default music service, or the room of a device?
 
 On the home bridge. The hub holds no setting for this skill, because a hub serves many homes.
@@ -54,7 +97,8 @@ On the home bridge. The hub holds no setting for this skill, because a hub serve
 ## Why is part of what it says in English in my language?
 
 Only English and French are complete. The 14 other languages keep the original skill's
-translations where one fits; the short confirmations ("Paused.") have none yet and are English.
+translations where one fits; the short confirmations ("Paused.") and the reasons something could
+not be done ("That speaker has no battery.") have none yet and are English.
 [The list](REFERENCE.md#languages). A translation is a change to one file under
 `thalovant_skill_sonos/locale/<language>/dialog/`: replace the line, remove the
 `# English: no translation yet` comment above it.

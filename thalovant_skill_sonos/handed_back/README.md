@@ -18,5 +18,10 @@ names them a duplicate; they are kept away from the stages because a line that s
 scores close to other skills' sentences ("next on the list"). Unpublished, this skill reads them
 only after every published intent of the hub has had the sentence.
 
+Since 0.2.0 the folders also hold the bare queue sentences ("add {query} to the queue", "play
+{query} next", "clear the queue"), "repeat this song", "restart this song" and "move the music to
+{speaker}": the Music Assistant skill publishes them word for word, and this skill reads them
+when that skill hands them back.
+
 Any other sentence is here because the fleet check named it a duplicate when the locale tree was built. If
 the other skill drops the sentence, it can move back to `locale/<locale>/intents/`.

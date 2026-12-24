@@ -1,0 +1,12 @@
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (de | à) {minutes} (minute | minutes)
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (de | à) {hours} (heure | heures)
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (de | à) {minutes} (minute | minutes) (sur | dans) {speaker}
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (de | à) {hours} (heure | heures) (sur | dans) {speaker}
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (du | des) sonos (de | à) {minutes} (minute | minutes)
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (du | des) sonos (de | à) {hours} (heure | heures)
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (de | à) {minutes} (minute | minutes) sur (le | ) sonos
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (de | à) {hours} (heure | heures) sur (le | ) sonos
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) d'une (heure | demi-heure)
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) d'une (heure | demi-heure) (sur | dans) {speaker}
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) (du | des) sonos d'une (heure | demi-heure)
+(règle | mets | programme) (une | la) minuterie de (sommeil | veille | mise en veille) d'une (heure | demi-heure) sur (le | ) sonos

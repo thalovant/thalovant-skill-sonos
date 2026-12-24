@@ -12,7 +12,16 @@ from pathlib import Path
 import pytest
 from house import answer, hub_error, said
 
-from thalovant_skill_sonos import ANSWERS, ERROR_CODES, HUB_DIALOGS, NOT_FOUND, verbs
+from thalovant_skill_sonos import (
+    ANSWERS,
+    ERROR_CODES,
+    FORMS,
+    HUB_DIALOGS,
+    NOT_FOUND,
+    NOT_ON_SOURCE,
+    _in_form,
+    verbs,
+)
 from thalovant_skill_sonos.connector import ANSWER, TIMEOUT, UNROUTED, Outcome
 
 LOCALE = Path(__file__).resolve().parents[1] / "thalovant_skill_sonos" / "locale"
@@ -24,9 +33,10 @@ GENERIC = "# General failure line: no specific translation yet"
 #: Everything a bridge may put in an answer, with made-up names.
 FULL = {"title": "Racine carrée", "artist": "Zoé Bérubé", "player": "Séjour", "other": "Cuisine",
         "query": "Racine carrée", "level": 40, "count": 3, "provider": "Deezer",
-        "model": "Beam", "version": "85.0-64200"}
+        "model": "Beam", "version": "85.0-64200", "minutes": 25, "percent": 80}
 #: Dialogs the code names outside the tables.
-ELSEWHERE = {"done", "error.volume", "hub.unreachable", "link.lost", "link.timeout", "link.offline",
+ELSEWHERE = {"done", "error.volume", "error.sleep", "error.tone", "error.seek", "error.speech_level",
+             "hub.unreachable", "link.lost", "link.timeout", "link.offline",
              "music.artist.room", "music.artist", "music.artist.unknown", "music.failed",
              "music.targets", "music.targets.none", "music.sources", "music.sources.none"}
 PAUSE = verbs.playback("pause", None)
@@ -38,15 +48,18 @@ def placeholders(line: str) -> set[str]:
 
 
 def full_for(key: str) -> dict:
-    """`FULL`, with the level a speech-enhancement answer may carry."""
-    return {**FULL, "level": 2} if key == "sonos_speech_level" else dict(FULL)
+    """`FULL`, with a level the answer may carry: 0 to 4 for speech, -10 to 10 for bass and treble."""
+    level = {"sonos_speech_level": 2, "sonos_bass_set": 4, "sonos_treble_set": 4}.get(key, 40)
+    return {**FULL, "level": level}
 
 
 def kind_of(key: str) -> str:
     """Whether the contract sends `key` as a success or as an error."""
     errors = {"music_not_found", "music_failed", "music_no_favorites", "music_nothing_playing",
               "music_player_unavailable", "music_provider_not_configured", "music_provider_unknown",
-              "sonos_no_home_theater", "sonos_which_room", "sonos_queue_end", "sonos_provider_sign_in"}
+              "sonos_no_home_theater", "sonos_which_room", "sonos_queue_end", "sonos_provider_sign_in",
+              "sonos_not_on_this_source", "sonos_fixed_volume", "sonos_no_subwoofer", "sonos_no_line_in",
+              "sonos_no_battery"}
     return "error" if key in errors else "action_done"
 
 
@@ -70,8 +83,11 @@ def assert_a_real_sentence(spoken: list[str]) -> str:
 def named_dialogs() -> set[str]:
     """Every dialog the code can say."""
     names = set(ELSEWHERE) | set(HUB_DIALOGS.values()) | set(NOT_FOUND.values())
-    for row in (*ANSWERS.values(), *ERROR_CODES.values()):
+    for row in (*ANSWERS.values(), *ERROR_CODES.values(), *NOT_ON_SOURCE.values()):
         names.update(row)
+    for key, forms in FORMS.items():  # "one minute", "less than a minute", "minus 3"
+        for form in forms:
+            names.update(_in_form(ANSWERS[key], form))
     return names
 
 
@@ -81,6 +97,8 @@ def test_every_dialog_the_code_names_exists_and_no_file_is_left_over() -> None:
 
 
 def test_every_key_of_the_contract_has_a_row() -> None:
+    """The 78 answer keys of the Sonos connector at specification 0.9.0, copied here by hand: a
+    key the home can send and this table lacks would be said as a general failure line."""
     shared = """music_playing music_playing_by music_queued_next music_queued_add music_favorites
         music_no_favorites music_not_found music_failed music_nothing_playing music_now_playing
         music_now_playing_by music_now_paused music_now_paused_by music_shuffle_on music_shuffle_off
@@ -91,7 +109,14 @@ def test_every_key_of_the_contract_has_a_row() -> None:
     own = """sonos_joined_all sonos_night_on sonos_night_off sonos_speech_on sonos_speech_off
         sonos_speech_level sonos_tv sonos_no_home_theater sonos_speaker_info sonos_which_room
         sonos_queue_end sonos_provider_sign_in""".split()
-    assert set(ANSWERS) == set(shared) | set(own)
+    second = """music_transferred sonos_sleep_set sonos_sleep_cancelled sonos_sleep_remaining
+        sonos_sleep_none sonos_seek_done sonos_bass_set sonos_treble_set sonos_loudness_on
+        sonos_loudness_off sonos_crossfade_on sonos_crossfade_off sonos_sub_on sonos_sub_off
+        sonos_surround_on sonos_surround_off sonos_light_on sonos_light_off sonos_buttons_locked
+        sonos_buttons_unlocked sonos_next_up sonos_queue_empty sonos_queue_cleared sonos_line_in
+        sonos_battery sonos_battery_charging sonos_not_on_this_source sonos_fixed_volume
+        sonos_no_subwoofer sonos_no_line_in sonos_no_battery""".split()
+    assert set(ANSWERS) == set(shared) | set(own) | set(second)
     assert set(ERROR_CODES) == {"not_found", "player_unavailable", "permission", "auth", "unreachable",
                                 "timeout", "server", "invalid_request", "unsupported", "busy",
                                 "provider_not_configured", "provider_unknown"}
@@ -206,11 +231,68 @@ EXACT = [
      {"No he encontrado el altavoz Séjour", "No se ha encontrado el altavoz Séjour"}),
     ("pl-PL", "music_volume_set", {"level": 40}, {"40 %"}),
     ("it-IT", "music_paused", {}, {"Paused."}),
+    # -- round 2 -----------------------------------------------------------------------------
+    ("en-US", "music_transferred", {"player": "Séjour"}, {"The music is now playing in Séjour."}),
+    ("fr-FR", "music_transferred", {}, {"La musique a été déplacée."}),
+    ("en-US", "sonos_sleep_set", {"player": "Séjour", "minutes": 30},
+     {"The music in Séjour stops in 30 minutes."}),
+    ("fr-FR", "sonos_sleep_set", {"minutes": 90}, {"La musique s'arrêtera dans 90 minutes."}),
+    ("en-US", "sonos_sleep_set", {"player": "Séjour", "minutes": 1},
+     {"The music in Séjour stops in one minute."}),
+    ("fr-FR", "sonos_sleep_set", {"minutes": 1}, {"La musique s'arrêtera dans une minute."}),
+    ("en-US", "sonos_sleep_set", {"minutes": 0}, {"The sleep timer is set."}),
+    ("en-US", "sonos_sleep_set", {"minutes": 1440}, {"The sleep timer is set."}),
+    ("en-US", "sonos_sleep_cancelled", {"player": "Séjour"}, {"The sleep timer is off in Séjour."}),
+    ("en-US", "sonos_sleep_remaining", {"minutes": 12}, {"12 minutes are left before the music stops."}),
+    ("fr-FR", "sonos_sleep_remaining", {"player": "Séjour", "minutes": 1},
+     {"Il reste une minute avant l'arrêt de la musique sur Séjour."}),
+    ("en-US", "sonos_sleep_remaining", {"player": "Séjour", "minutes": 0},
+     {"The music in Séjour stops in less than a minute."}),
+    ("fr-FR", "sonos_sleep_remaining", {"minutes": 0}, {"La musique s'arrêtera dans moins d'une minute."}),
+    ("en-US", "sonos_sleep_remaining", {}, {"A sleep timer is running."}),
+    ("fr-FR", "sonos_sleep_none", {"player": "Séjour"}, {"Il n'y a pas de minuterie de veille sur Séjour."}),
+    ("en-US", "sonos_seek_done", {"player": "Séjour"}, {"Done."}),
+    ("en-US", "sonos_bass_set", {"player": "Séjour", "level": 3}, {"Bass is at 3 in Séjour."}),
+    ("en-US", "sonos_bass_set", {"player": "Séjour", "level": -3}, {"Bass is at minus 3 in Séjour."}),
+    ("fr-FR", "sonos_bass_set", {"level": -10}, {"Les basses sont à moins 10."}),
+    ("en-US", "sonos_bass_set", {"level": 0}, {"Bass is at 0."}),
+    ("en-US", "sonos_bass_set", {"level": 11}, {"Bass is set."}),
+    ("en-US", "sonos_bass_set", {"level": -11}, {"Bass is set."}),
+    ("fr-FR", "sonos_treble_set", {"player": "Séjour", "level": -2}, {"Les aigus sont à moins 2 sur Séjour."}),
+    ("en-US", "sonos_treble_set", {"level": 10}, {"Treble is at 10."}),
+    ("en-US", "sonos_loudness_on", {"player": "Séjour"}, {"Loudness is on in Séjour."}),
+    ("fr-FR", "sonos_crossfade_off", {}, {"Le fondu enchaîné est désactivé."}),
+    ("en-US", "sonos_sub_off", {"player": "Séjour"}, {"The subwoofer is off in Séjour."}),
+    ("fr-FR", "sonos_surround_on", {"player": "Séjour"}, {"Les enceintes surround sont activées sur Séjour."}),
+    ("en-US", "sonos_light_off", {"player": "Séjour"}, {"The status light is off in Séjour."}),
+    ("fr-FR", "sonos_buttons_locked", {"player": "Séjour"}, {"Les boutons sont verrouillés sur Séjour."}),
+    ("en-US", "sonos_buttons_unlocked", {}, {"The buttons are unlocked."}),
+    ("en-US", "sonos_next_up", {"title": "Formidable", "artist": "Zoé Bérubé", "player": "Séjour"},
+     {"Next in Séjour: Formidable by Zoé Bérubé."}),
+    ("fr-FR", "sonos_next_up", {"title": "Formidable"}, {"Ensuite : Formidable."}),
+    ("en-US", "sonos_next_up", {"player": "Séjour"}, {"Sonos could not do that. Please try again."}),
+    ("en-US", "sonos_queue_empty", {}, {"Nothing is next in the queue."}),
+    ("fr-FR", "sonos_queue_cleared", {"player": "Séjour"}, {"La file d'attente est vidée sur Séjour."}),
+    ("en-US", "sonos_line_in", {"player": "Séjour"}, {"Séjour is playing the line-in."}),
+    ("en-US", "sonos_battery", {"player": "Séjour", "percent": 80}, {"The battery of Séjour is at 80 percent."}),
+    ("fr-FR", "sonos_battery_charging", {"percent": 100},
+     {"La batterie est à 100 pour cent et elle se recharge."}),
+    ("en-US", "sonos_battery", {"player": "Séjour", "percent": 101},
+     {"Sonos could not do that. Please try again."}),
+    ("en-US", "sonos_battery_charging", {"player": "Séjour"}, {"The battery is charging."}),
+    ("en-US", "sonos_not_on_this_source", {"player": "Séjour"}, {"What is playing in Séjour does not allow that."}),
+    ("fr-FR", "sonos_fixed_volume", {"player": "Séjour"},
+     {"Le volume de Séjour est fixe : impossible de le changer."}),
+    ("en-US", "sonos_no_subwoofer", {}, {"That speaker has no subwoofer."}),
+    ("fr-FR", "sonos_no_line_in", {"player": "Séjour"}, {"Séjour n'a pas d'entrée ligne."}),
+    ("en-US", "sonos_no_battery", {"player": "Séjour"}, {"Séjour has no battery."}),
+    ("de-DE", "sonos_no_battery", {}, {"That speaker has no battery."}),
+    ("de-DE", "sonos_sleep_set", {"player": "Séjour", "minutes": 30}, {"The music in Séjour stops in 30 minutes."}),
 ]
 
 
 @pytest.mark.parametrize(("lang", "key", "data", "expected"), EXACT,
-                         ids=[f"{row[0]}:{row[1]}" for row in EXACT])
+                         ids=[f"{row[0]}:{row[1]}:{number}" for number, row in enumerate(EXACT)])
 def test_the_sentence_itself(house, lang, key, data, expected) -> None:
     house.skill.speak_answer(said("…", lang=lang), PAUSE, answer(key, kind_of(key), **data), lang)
     assert house.spoken()[0] in expected
@@ -222,6 +304,18 @@ def test_the_room_that_was_asked_for_is_named_when_the_answer_leaves_it_out(hous
     act = verbs.home_theater("night_on", "Séjour")
     house.skill.speak_answer(said("…"), act, answer("sonos_night_on"), "en-US")
     assert house.spoken() == ["Night sound is on for Séjour."]
+
+
+def test_only_the_room_to_act_on_is_named_from_the_request(house) -> None:
+    moved = verbs.transfer(None, "Cuisine")  # "move the music from the kitchen here"
+    house.skill.speak_answer(said("…"), moved, answer("music_transferred"), "en-US")
+    assert house.spoken() == ["The music has moved."]
+    house.reset()
+    house.skill.speak_answer(said("…"), verbs.transfer("Séjour"), answer("music_transferred"), "en-US")
+    assert house.spoken() == ["The music is now playing in Séjour."]
+    house.reset()
+    house.skill.speak_answer(said("…"), verbs.line_in("Séjour", "Cuisine"), answer("sonos_line_in"), "en-US")
+    assert house.spoken() == ["The line-in is playing."]
 
 
 def test_a_room_that_is_not_there_is_never_named_from_the_request(house) -> None:
@@ -302,23 +396,47 @@ def test_a_request_that_never_left_is_the_home_out_of_reach(house) -> None:
 
 # -- lists ------------------------------------------------------------------------------------
 
+# As the home sends them: Séjour leads the group Séjour + Cuisine, so it comes as a `group` under
+# its own name, and it is still a room.
 ROOMS = [{"name": "Cuisine", "kind": "player", "available": True, "here": True},
-         {"name": "Séjour", "kind": "player", "available": True, "here": False},
+         {"name": "Séjour", "kind": "group", "available": True, "here": False},
          {"name": "Grenier", "kind": "player", "available": False, "here": False},
-         {"name": "Cuisine + Séjour", "kind": "group", "available": True, "here": False}]
+         {"name": "Bureau", "kind": "player", "available": True, "here": False}]
 SERVICES = [{"name": "Deezer", "domain": "deezer", "available": True},
             {"name": "TuneIn", "domain": "tunein", "available": True},
             {"name": "Qobuz", "domain": "qobuz", "available": False}]
 
 
 @pytest.mark.parametrize(("lang", "expected"), [
-    ("en-US", "Your Sonos rooms, 2 in all: Cuisine and Séjour."),
-    ("fr-FR", "Tes pièces Sonos, 2 en tout : Cuisine et Séjour."),
+    ("en-US", "Your Sonos rooms, 3 in all: Cuisine, Séjour, and Bureau."),
+    ("fr-FR", "Tes pièces Sonos, 3 en tout : Cuisine, Séjour et Bureau."),
 ])
 def test_the_rooms_are_said_by_name(house, lang, expected) -> None:
     body = answer("music_targets", "query_answer", items=ROOMS, count=4)
     assert house.skill.speak_answer(said("…", lang=lang), verbs.targets(), body, lang)
-    assert house.spoken() == [expected]  # only what can play now, rooms before groups
+    assert house.spoken() == [expected]  # only what can play now
+
+
+@pytest.mark.parametrize("lang", LOCALES)
+def test_a_room_that_leads_a_group_is_still_in_the_list(house, lang) -> None:
+    """A household of three rooms where Séjour leads Séjour + Cuisine: the home lists Séjour as
+    a `group`. Version 0.1.0 dropped it and said two rooms."""
+    items = [{"name": "Séjour", "kind": "group", "available": True, "here": False},
+             {"name": "Cuisine", "kind": "player", "available": True, "here": False},
+             {"name": "Bureau", "kind": "player", "available": True, "here": False}]
+    body = answer("music_targets", "query_answer", items=items, count=3)
+    house.skill.speak_answer(said("…", lang=lang), verbs.targets(), body, lang)
+    line = assert_a_real_sentence(house.spoken())
+    assert all(name in line for name in ("Séjour", "Cuisine", "Bureau")) and "3" in line
+
+
+def test_a_household_where_every_room_leads_a_group_is_listed_too(house) -> None:
+    items = [{"name": "Séjour", "kind": "group", "available": True},
+             {"name": "Séjour", "kind": "group", "available": True},
+             {"name": "Bureau", "kind": "group", "available": True}]
+    house.skill.speak_answer(said("…"), verbs.targets(), answer("music_targets", "query_answer", items=items),
+                             "en-US")
+    assert house.spoken() == ["Your Sonos rooms, 2 in all: Séjour and Bureau."]  # a name said once
 
 
 @pytest.mark.parametrize(("lang", "expected"), [
@@ -337,7 +455,8 @@ def test_the_services_are_said_by_name(house, lang, expected) -> None:
 def test_a_list_is_a_whole_sentence_in_every_locale(house, act, key, items, lang) -> None:
     house.skill.speak_answer(said("…", lang=lang), act, answer(key, "query_answer", items=items), lang)
     line = assert_a_real_sentence(house.spoken())
-    assert items[0]["name"] in line and items[1]["name"] in line and "2" in line
+    count = sum(1 for item in items if item["available"])
+    assert items[0]["name"] in line and items[1]["name"] in line and str(count) in line
     assert items[2]["name"] not in line
 
 
@@ -437,7 +556,51 @@ def test_an_untranslated_line_is_the_current_english_one(lang) -> None:
                 encoding="utf-8").splitlines()
         else:
             assert not any(line.startswith("#") for line in lines), path
-    assert marked == 46
+    assert marked == 136
+
+
+@pytest.mark.parametrize("lang", LOCALES)
+def test_no_answer_of_the_home_is_said_as_a_general_failure(house, lang) -> None:
+    """Every answer key has a line of its own in every locale, with or without its placeholders,
+    whatever error code comes with it. The three whose last line is the general one are answers
+    that are nothing without their data (a speaker's facts, the next title, a battery level)."""
+    general = {line for name in ("music.failed", "error.unsupported", "error.busy", "error.permission")
+               for line in house.lines(name, lang)}
+    nothing_without_data = {"music_failed", "sonos_speaker_info", "sonos_next_up", "sonos_battery"}
+    for key in sorted(set(ANSWERS) - nothing_without_data - {"music_targets", "music_sources"}):
+        for data in ({}, {"player": "Séjour"}):
+            house.skill.speak_answer(said("…", lang=lang), PAUSE,
+                                     answer(key, "error", "unsupported", **data), lang)
+            line = assert_a_real_sentence(house.spoken())
+            assert line not in general, (key, line)
+            house.reset()
+
+
+@pytest.mark.parametrize(("lang", "act", "data", "expected"), [
+    # Asked of a real radio with 0.1.0: "Your Sonos can't do that."
+    ("en-US", verbs.playback("next", "Bureau"), {"player": "Bureau"},
+     "What is playing in Bureau can't be skipped, as with a radio station."),
+    ("en-US", verbs.playback("next", "Bureau"), {},
+     "What is playing in Bureau can't be skipped, as with a radio station."),
+    ("en-US", verbs.playback("previous", None), {},
+     "What is playing can't be skipped, as with a radio station."),
+    ("fr-FR", verbs.playback("next", "Bureau"), {"player": "Bureau"},
+     "On ne peut pas changer de chanson avec ce qui joue sur Bureau, comme pour une station de radio."),
+    ("fr-FR", verbs.seek("forward", None, 30), {},
+     "On ne peut pas avancer ni reculer dans ce qui joue en ce moment, comme pour une station de radio."),
+    ("en-US", verbs.seek("restart", "Bureau"), {"player": "Bureau"},
+     "What is playing in Bureau can't be moved forward or back, as with a radio station."),
+    ("en-US", verbs.shuffle(True, "Bureau"), {"player": "Bureau"},
+     "What is playing in Bureau does not allow that."),
+    ("en-US", verbs.sound_option("crossfade", True, None), {}, "What is playing does not allow that."),
+    ("de-DE", verbs.playback("next", "Bureau"), {"player": "Bureau"},
+     "What is playing in Bureau can't be skipped, as with a radio station."),
+    ("de-DE", verbs.playback("next", None), {}, "What is playing can't be skipped, as with a radio station."),
+])
+def test_what_the_source_refuses_is_said_by_what_was_asked(house, lang, act, data, expected) -> None:
+    body = answer("sonos_not_on_this_source", "error", "unsupported", **data)
+    assert not house.skill.speak_answer(said("…", lang=lang), act, body, lang)
+    assert house.spoken() == [expected]
 
 
 def test_english_and_french_have_no_borrowed_line() -> None:

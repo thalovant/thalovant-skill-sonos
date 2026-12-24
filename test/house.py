@@ -14,12 +14,21 @@ from ovos_bus_client.message import Message
 from thalovant_skillkit.testing import message
 from thalovant_skillkit.testing_ovos import skill_harness
 
-from thalovant_skill_sonos import SonosSkill
+from thalovant_skill_sonos import PROBE, PROBE_REPLY, SonosSkill
 from thalovant_skill_sonos.connector import REQUEST, RESPONSE, ROUTED, ROUTER, STAMP
 
 SKILL_ID = "thalovant-skill-sonos.thalovant"
 SPEAK = ("speak", "ovos.utterance.speak")
 UTTERANCE = "recognizer_loop:utterance"
+
+#: The stages of a session on a hub, in its order, by the names the public plugins give them.
+STAGES = ["ovos-stop-pipeline-plugin-high", "ovos-converse-pipeline-plugin",
+          "ovos-padatious-pipeline-plugin-high", "ovos-adapt-pipeline-plugin-high",
+          "ovos-m2v-prototype-pipeline-high", "ovos-persona-pipeline-plugin-high",
+          "ovos-m2v-prototype-pipeline-medium", "ovos-fallback-pipeline-plugin-low",
+          "ovos-persona-pipeline-plugin-low"]
+#: Another skill of the hub, for the sentences this one would hand back.
+OTHER_SKILL = "another-skill.thalovant"
 
 #: What the bridge answers when a test does not care: a plain success.
 DONE = {"origin": "connector", "response_type": "action_done", "speech_key": "music_paused",
@@ -35,7 +44,7 @@ def said(text: str, *, lang: str = "en-US", sonos: str | None = "online", music:
     connector is not in the stamp at all). `stamped=False` is a hub whose router says nothing.
     """
     sent = message(text, lang=lang, session={"session_id": session or f"session-{device}",
-                                             "lang": lang}, **data)
+                                             "lang": lang, "pipeline": list(STAGES)}, **data)
     sent.context["peer"] = f"android::{device}::mini::{session or device}"
     if stamped:
         who = {"device": device, "device_name": f"client-{device}"}
@@ -134,6 +143,37 @@ class Router:
         return self.requests[-1]
 
 
+class Pipeline:
+    """What the hub's core does when the skill asks which intent a sentence would match.
+
+    `taker` is the skill that would take a sentence this skill hands back: a skill id, None for
+    nobody, or a function of the sentence that returns one of the two. `mode` "silent" is a core
+    that does not know the question.
+    """
+
+    def __init__(self, bus: Any) -> None:
+        """Listen for the skill's questions on `bus`."""
+        self.bus = bus
+        self.asked: list[Message] = []
+        self.taker: Any = OTHER_SKILL
+        self.mode = "answer"
+        bus.on(PROBE, self.match)
+
+    def close(self) -> None:
+        """Stop listening."""
+        self.bus.remove(PROBE, self.match)
+
+    def match(self, question: Message) -> None:
+        """Record one question and say which skill would take the sentence."""
+        self.asked.append(question)
+        if self.mode == "silent":
+            return
+        sentence = question.data.get("utterance")
+        taker = self.taker(sentence) if callable(self.taker) else self.taker
+        intent = {"skill_id": taker, "intent_name": f"{taker}:something"} if taker else None
+        self.bus.emit(question.reply(PROBE_REPLY, {"intent": intent, "utterance": sentence}))
+
+
 class House:
     """The live skill, its bus, a fake router, and everything the skill put on the bus."""
 
@@ -142,6 +182,7 @@ class House:
         self.skill: SonosSkill = harness.skill
         self.bus = harness.bus
         self.router = Router(self.bus)
+        self.pipeline = Pipeline(self.bus)
         self.messages: list[Message] = []
         self._lock = threading.Lock()
         self.bus.on("message", self._record)
@@ -156,6 +197,7 @@ class House:
                 yield house
             finally:
                 house.router.close()
+                house.pipeline.close()
 
     def _record(self, serialized: str) -> None:
         """Keep every message that crosses the bus."""
@@ -168,6 +210,9 @@ class House:
 
         self.router.close()
         self.router = Router(self.bus)
+        self.pipeline.close()
+        self.pipeline = Pipeline(self.bus)
+        self.skill._probe_rest = 0.0
         link = self.skill.link()
         link.routed_wait, link.answer_wait = ROUTED_WAIT, ROUTER_DEADLINE + ANSWER_MARGIN
         with self._lock:

@@ -1,0 +1,10 @@
+set (a | the) sleep timer (for | to | of) {minutes} (minute | minutes)
+set (a | the) sleep timer (for | to | of) {hours} (hour | hours)
+set (a | the) sleep timer (for | to | of) {minutes} (minute | minutes) (on | in) {speaker}
+set (a | the) sleep timer (for | to | of) {hours} (hour | hours) (on | in) {speaker}
+set (a | the) sleep timer (on | in) {speaker} (for | to) {minutes} (minute | minutes)
+set (a | the) sleep timer (on | in) {speaker} (for | to) {hours} (hour | hours)
+set (a | the) sonos sleep timer (for | to | of) {minutes} (minute | minutes)
+set (a | the) sonos sleep timer (for | to | of) {hours} (hour | hours)
+set (a | the) sleep timer (for | to | of) {minutes} (minute | minutes) on (the | ) sonos
+set (a | the) sleep timer (for | to | of) {hours} (hour | hours) on (the | ) sonos

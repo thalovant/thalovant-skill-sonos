@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.2.0 (2026-12-24)
+
+The new requests need a hub router and a home bridge that know connector specification 0.9.0.
+Where one does not, the answer is `unsupported`: from the router, the skill says the bridge needs
+an update; from the bridge, that the Sonos cannot do that. Not tried against an older bridge.
+
+- **New requests**, with sentences in English and French: a sleep timer ("set a sleep timer for
+  30 minutes", "stop the music in an hour", cancel, how long is left); moving the music to
+  another room; a jump in the track ("skip forward 30 seconds in the kitchen", back, restart);
+  bass and treble (set from -10 to 10, more, less); loudness, crossfade, the subwoofer and the
+  surround speakers on or off; the status light and the buttons of a speaker; what plays next and
+  clearing the queue; a speaker's line input; a portable speaker's battery.
+  [The table](REFERENCE.md#sentences-and-requests).
+- **New sentences** for three requests 0.1.0 could send but nobody could say: a speech
+  enhancement level ("set the speech enhancement to level 3 in the living room"), the queue ("add
+  Formidable to the queue", "play Formidable next") and repeat one ("repeat this song").
+- **New answers**: 85 dialogs in English and French for the 31 answer keys of those requests, among
+  them the five that say a speaker cannot do something (the source does not allow it, a fixed
+  volume, no subwoofer, no line input, no battery), and four that say the range when a number is
+  out of it. What a source refuses is said by what was asked: "skip the song in the office" on a
+  radio station answers "What is playing in Office can't be skipped, as with a radio station."
+  (0.1.0 did not know the key and said "Your Sonos can't do that.").
+- **Languages**: every answer of the home now has its own line in all 16 locales. In the 14
+  locales nobody translated, that line is English: the answers of 0.2.0, and nine answers of
+  0.1.0 that were said there as the general failure line (nothing found, room not found, service
+  unknown or not set up, sign-in needed, which room, not a soundbar, no favourites, end of the
+  queue). The general failure line stays for the link, the hub and a refused number
+  ([the list](REFERENCE.md#languages)).
+- **Fixed**: the list of rooms left out a room that leads a group. A household where one room
+  played together with another was told one room fewer than it has. Every room the home lists is
+  now said.
+- **Who answers**: a sentence about a status light, buttons, a battery, the bass, the treble,
+  loudness, a subwoofer, surround speakers or a line input is this skill's only when it names a
+  room or says "Sonos"; a jump in the track also when it names the music ("in this song"). "Turn
+  off the light", "what is the battery level" and "skip forward 30 seconds" are handed back. "Set
+  a timer for 30 minutes" was never a sentence of this skill.
+- **Who answers, with Music Assistant online**: before handing back a sentence that does not say
+  "Sonos", the skill asks the hub's intent stages whether another skill would take it, and
+  answers itself when none would. 0.1.0 handed all of them back, and a sentence the Music
+  Assistant skill has no line for was answered by nobody
+  ([the question](REFERENCE.md#asking-who-else-would-answer), [the numbers](AUDIT.md#beside-the-other-skills-of-a-hub)).
+- **Parsing**: "the music", "the music player", "the speakers" and their French forms are never
+  sent as a room; said before a room ("mute the music player in the kitchen") they are left out
+  and the room is kept. A minus written onto a figure is kept ("set the bass to -5").
+- **Parsing**: a number the request cannot hold sends nothing; the skill says the range.
+- **Languages**: the 14 other locales get no sentence for the new requests. Their 34 new intent
+  files hold comments only, because the kit's locale check wants every locale to carry every file.
+- **Tests**: the parsing bench now sends 3,767 English and 5,002 French generated sentences, the
+  196 read without being published and 104 hand-written ones through a real core with a hub's
+  stages; every one ends as the right request ([the counts](AUDIT.md#parsing)).
+
 ## 0.1.0 (2026-12-24)
 
 First release of the Thalovant fork of

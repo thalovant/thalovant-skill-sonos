@@ -1,0 +1,8 @@
+(stop | turn off) the music in {minutes} (minute | minutes)
+(stop | turn off) the music in {hours} (hour | hours)
+(stop | turn off) the music (on | in) {speaker} in {minutes} (minute | minutes)
+(stop | turn off) the music (on | in) {speaker} in {hours} (hour | hours)
+(stop | turn off) the music in {minutes} (minute | minutes) (on | in) {speaker}
+(stop | turn off) the music in {hours} (hour | hours) (on | in) {speaker}
+(stop | turn off) (the | ) sonos in {minutes} (minute | minutes)
+(stop | turn off) (the | ) sonos in {hours} (hour | hours)

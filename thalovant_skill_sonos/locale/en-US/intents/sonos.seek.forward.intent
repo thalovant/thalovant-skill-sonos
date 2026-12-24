@@ -1,0 +1,16 @@
+(skip | fast | go | jump) forward {seconds} (second | seconds) (on | in) {speaker}
+(skip | jump | go) ahead {seconds} (second | seconds) (on | in) {speaker}
+(skip | fast | go | jump) forward {seconds} (second | seconds) in (the | this) (song | track | music)
+(skip | jump | go) ahead {seconds} (second | seconds) in (the | this) (song | track | music)
+(skip | fast | go | jump) forward {seconds} (second | seconds) on (the | ) sonos
+(skip | jump | go) ahead {seconds} (second | seconds) on (the | ) sonos
+(skip | fast | go | jump) forward {minutes} (minute | minutes) (on | in) {speaker}
+(skip | jump | go) ahead {minutes} (minute | minutes) (on | in) {speaker}
+(skip | fast | go | jump) forward {minutes} (minute | minutes) in (the | this) (song | track | music)
+(skip | jump | go) ahead {minutes} (minute | minutes) in (the | this) (song | track | music)
+(skip | fast | go | jump) forward {minutes} (minute | minutes) on (the | ) sonos
+(skip | jump | go) ahead {minutes} (minute | minutes) on (the | ) sonos
+fast forward (the | this) (song | track | music)
+fast forward (the | this) (song | track | music) (on | in) {speaker}
+fast forward (the | ) sonos
+fast forward (the | this) (song | track | music) on (the | ) sonos

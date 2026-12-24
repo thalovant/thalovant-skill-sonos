@@ -22,8 +22,9 @@ a sentence against the skill's own lines), `slots.py` (the one place a said valu
   slots the stage extracted. The prototype stage extracts little: a play sentence without a
   readable title is handed back; a transport sentence is sent without a room and the bridge
   chooses.
-- "Pause the kitchen" and "shuffle on in the kitchen" are no line of the skill and are not
-  matched. Say "pause the music in the kitchen", "turn on shuffle in the kitchen". The short forms
+- "Pause the kitchen" and "shuffle on in the kitchen" are no line of the skill. The first is not
+  matched; the second is when the template engine scores it above its threshold, which changes
+  from one start to the next. Say "pause the music in the kitchen", "turn on shuffle in the kitchen". The short forms
   "next in the kitchen", "previous in the kitchen" and "pause in the kitchen" are read, but only
   after every published intent of the hub has had the sentence
   ([why](thalovant_skill_sonos/handed_back/README.md)).
@@ -31,10 +32,26 @@ a sentence against the skill's own lines), `slots.py` (the one place a said valu
   ([word lists](#word-lists)). The 14 other locales take what a stage gives them.
 - One intent handler waits for one answer, up to 13.5 s. Many homes with slow bridges at the same
   moment occupy as many handler threads of the hub.
-- "Set speech enhancement to level 3" has no sentence yet. The request and the answer exist
-  (`home_theater` with `level`, `sonos_speech_level`).
-- Queue requests ("play it next", "add it to the queue") have no sentence. Their answers
-  (`music_queued_next`, `music_queued_add`) are said if a bridge sends them.
+- A sentence about the bass, the treble, loudness, the subwoofer, the surround speakers, the
+  status light, the buttons, the line-in or the battery must name a room or say "Sonos". Without
+  one it is handed back: "turn off the light" and "what is the battery level" belong to other
+  skills. A sleep timer and crossfade need neither.
+- "Skip forward 30 seconds" with no room, no "Sonos" and no word for the music ("in this song")
+  is handed back: in a home with a screen it is about the video.
+- A sleep timer is a whole number of minutes or hours, from one minute to 23 hours 59: "30
+  minutes", "two hours", "half an hour", "an hour". "An hour and a half" and "90 seconds" are not
+  read; the skill says what it takes (`error.sleep`). A jump in a track is 1 second to one hour.
+- "More bass" and "less treble" move the setting by 2 on the speaker's scale of -10 to 10.
+- "The music", "the speakers", "the music player" and their French forms are never sent as a room
+  ([the list](#reading-the-slots)). "All rooms" and "everywhere" are: there is no request for
+  every room at once except grouping ("play everywhere from the kitchen"), and the home answers
+  that it has no such speaker.
+- The requests added in 0.2.0 have sentences in English and French only. In the 14 other locales
+  their intent files hold no sentence
+  ([why they exist](#languages)).
+- With Music Assistant online, a sentence that names no room and does not say "Sonos" costs one
+  more pass through the hub's intent stages before it is answered or handed back
+  ([the question](#asking-who-else-would-answer)).
 
 ## Who answers a sentence
 
@@ -45,9 +62,11 @@ else. In this order:
 | --- | --- | --- |
 | has no Sonos link (`none`), or the router says nothing (`unavailable`), or the stamps do not name one device | any | hands it back, silently (`pass_on`) |
 | has a Sonos link | says "Sonos" | answers |
-| has Music Assistant online | does not say "Sonos", and starts music, skips a track, or names no room | hands it back: the Music Assistant skill answers |
-| has Music Assistant online | does not say "Sonos", names a room, and is about its volume, mute, pause, stop, resume, repeat, shuffle, grouping or what plays there; or asks for night sound, speech enhancement, the TV input or a speaker's model | answers |
-| has a Sonos link | a volume or mute sentence with no room and no "Sonos" | hands it back: the device's own volume is the Volume skill's |
+| has a Sonos link | names no room and does not say "Sonos", and is about the device's own volume or mute, or about a status light, buttons, a battery, the bass, the treble, loudness, a subwoofer, surround speakers or a line-in | hands it back: another skill owns the sentence when no speaker is named |
+| has a Sonos link | a jump in the track ("skip forward 30 seconds") with no room, no "Sonos" and no word for the music | hands it back: the Media skill's |
+| has Music Assistant online | does not say "Sonos", and no other music skill has a sentence for it: night sound, speech enhancement, the TV input, a speaker's model, a sleep timer, crossfade, a jump in the track, and, said with a room, a status light, buttons, a battery, bass, treble, loudness, a subwoofer, surround speakers or a line-in | answers |
+| has Music Assistant online | does not say "Sonos", names a room, and is about its volume, mute, pause, stop, resume, repeat, shuffle, grouping, what plays next, clearing the queue or what plays there | answers |
+| has Music Assistant online | does not say "Sonos", and starts music, skips a track, queues a title, moves the music, or names no room | asks the hub's stages who else would take it: another skill, and it is handed back; no skill, and it answers |
 | has a Sonos link that is `offline` | any other | says the home is not reachable; sends nothing |
 | has a Sonos link that is `online` | any other | sends the request and says the answer |
 
@@ -63,6 +82,33 @@ line the template engine scored too low because of a name it had never seen. Dec
 nothing home; a test keeps it under 50 ms a sentence once the lines are read
 (`test_deciding_for_the_fallback_is_fast_once_the_lines_are_read`).
 
+### Asking who else would answer
+
+A handed-back sentence has no second chance: if no other skill takes it, nobody answers. Version
+0.1.0 handed back every sentence of the Music Assistant row, and on a hub with both skills 45
+English and 199 French test sentences ended with no answer, because the Music Assistant skill has
+no line for them ("list my music services", "next song in the kitchen", « mets le titre La Bohème
+sur la cuisine »).
+
+So before handing such a sentence back the skill asks the core (`SonosSkill._wanted_elsewhere`).
+The question is the core's own read-only one, `intent.service.intent.get`: it runs the stages and
+no handler. It is asked in a session of its own (the person's session id with `:sonos_probe`
+added), with this skill left out as a hand-back leaves it out, and with only the stages that
+match a skill's intent (`PROBE_STAGES`: Padatious, Adapt, the prototype stage). The stages that
+stop what plays, hold a conversation or answer anything are not asked, and neither are the
+skills' fallbacks: one of this skill's lines matched the sentence at an intent stage, which comes
+before any fallback in the hub's own order.
+
+- Another skill matches: the sentence is handed back, and that skill answers.
+- No skill matches: this skill answers.
+- No reply in 1 s, or the question cannot be asked: the sentence is handed back, as in 0.1.0, and
+  the question is not asked again for 5 minutes (`PROBE_REST_SECONDS`).
+
+What it cannot see: a skill that matches the sentence and then declines it. The Media skill
+matches "pause" and hands it back in a home without a screen; the sentence then reaches nobody,
+as before. The skill's fallback does not ask: a sentence that reaches the fallback stage was
+already refused by every published intent of the hub.
+
 "Sonos" is read from `locale/<lang>/vocab/SonosKeyword.voc`. Said where a room goes ("pause the
 music on Sonos"), it names the system and no room: the request has no `target` and the bridge
 chooses the room (the one the device stands in, or the one that is playing).
@@ -74,14 +120,15 @@ chooses the room (the one the device stands in, or the one that is playing).
   both online and "Sonos" not said, Music Assistant gets what starts music ("play the album
   Rumours in the kitchen"), what skips a track, and every sentence without a room ("pause the
   music"); this skill keeps a sentence about a named room's volume, mute, pause, stop, resume,
-  repeat, shuffle, grouping or what plays there, and what only a Sonos does. The first version
+  repeat, shuffle, grouping or what plays there, and what only a Sonos does. The first draft
   handed all of them back: on a hub with both skills, of the 643 English test sentences that do
   not say "Sonos", Music Assistant answered 258, no skill 258, and the Volume, Home or Media skill
-  127. With this rule the three numbers are 239, 45 and 12
-  ([AUDIT.md](AUDIT.md#beside-the-other-skills-of-a-hub)). A sentence handed back that the Music
-  Assistant skill has no line for is answered by no skill: "next song in the kitchen", « mets le
-  titre La Bohème sur la cuisine ». A room that only Music Assistant knows
-  is then answered with "no such speaker" by this skill. With both links and Music Assistant
+  127. With this rule the three numbers were 239, 45 and 12 in 0.1.0. Since 0.2.0 a sentence is
+  handed back only when the core names another skill for it
+  ([above](#asking-who-else-would-answer)): of 3,896 English test sentences Music Assistant
+  answers 349, no skill 0, the Media or Home skill 13
+  ([AUDIT.md](AUDIT.md#beside-the-other-skills-of-a-hub); French was not measured again). A room
+  that only Music Assistant knows is answered with "no such speaker" by this skill. With both links and Music Assistant
   offline, this skill answers.
 - **Volume skill.** It never hands back. This skill publishes no volume or mute sentence without
   a room or "Sonos", and hands back any that reaches it.
@@ -89,7 +136,12 @@ chooses the room (the one the device stands in, or the one that is playing).
   Assistant link. Neither skill publishes a sentence of the other
   (`thalovant-skillkit check` fails on a duplicate).
 - **Media skill.** It claims sentences that name a screen or a video. This skill's "TV" sentences
-  name a room and an input ("switch the living room to TV").
+  name a room and an input ("switch the living room to TV"). A jump in what plays ("skip forward
+  30 seconds") is the Media skill's unless a room, "Sonos" or a word for the music is said.
+- **Timer and Alarm skills.** "Set a timer for 30 minutes" is no sentence of this skill. "Set a
+  sleep timer for 30 minutes" is, in a home with a Sonos link; in a home without one it is handed
+  back and the Timer skill sets a timer it calls "sleep". Of 803 English and 906 French sentences
+  of those two skills, this skill answered none.
 
 ## Sentences and requests
 
@@ -112,6 +164,7 @@ English and French ("the kitchen" is `kitchen`, "l'entrée" is `entrée`).
 | `sonos.previous.music` | previous song in the kitchen | `playback` | `value: previous` |
 | `sonos.shuffle.on` / `.off` | turn on shuffle in the kitchen | `shuffle` | `value: on` / `off` |
 | `sonos.repeat.on` / `.off` | turn on repeat in the kitchen | `repeat` | `value: all` / `off` |
+| `sonos.repeat.one` | repeat this song in the kitchen | `repeat` | `value: one` |
 | `sonos.volume.up` / `.down` | turn up the volume in the kitchen | `volume` | `value: 10` / `-10`, `mode: relative` |
 | `sonos.volume.louder` / `.quieter` | much louder in the kitchen | `volume` | `value: 30` / `-30`, `mode: relative` |
 | `sonos.volume.set` | set the volume to 40 in the kitchen | `volume` | `value: 0..100`, `mode: absolute` |
@@ -122,6 +175,28 @@ English and French ("the kitchen" is `kitchen`, "l'entrée" is `entrée`).
 | `sonos.tv` | switch the living room to TV | `home_theater` | `value: tv` |
 | `sonos.night.on` / `.off` | turn on night mode in the living room | `home_theater` | `value: night_on` / `night_off` |
 | `sonos.speech.on` / `.off` | turn on speech enhancement in the living room | `home_theater` | `value: speech_on` / `speech_off` |
+| `sonos.speech.level` | set the speech enhancement to level 3 in the living room | `home_theater` | `value: speech_on`, `level: 0..4` |
+| `sonos.sleep.set` | set a sleep timer for 30 minutes in the kitchen | `sleep_timer` | `minutes: 1..1439` |
+| `sonos.sleep.after` | stop the music in 30 minutes | `sleep_timer` | `minutes: 1..1439` |
+| `sonos.sleep.cancel` | cancel the sleep timer in the kitchen | `sleep_timer` | `minutes: 0` |
+| `sonos.sleep.status` | how long is left on the sleep timer | `sleep_timer_status` | |
+| `sonos.transfer` | move the music from the kitchen to the bedroom | `transfer` | `target` (where it goes), `other` (where it plays now; left out when not said) |
+| `sonos.seek.forward` / `.back` | skip forward 30 seconds in the kitchen | `seek` | `value: forward` / `back`, `seconds: 1..3600` (left out when none was said: the home takes 30) |
+| `sonos.seek.restart` | restart the song in the kitchen | `seek` | `value: restart` |
+| `sonos.bass.set`, `sonos.treble.set` | set the bass to minus 3 in the kitchen | `tone` | `setting: bass` / `treble`, `value: -10..10`, `mode: absolute` |
+| `sonos.bass.up` / `.down`, `sonos.treble.up` / `.down` | more bass in the kitchen | `tone` | `value: 2` / `-2`, `mode: relative` |
+| `sonos.loudness.on` / `.off` | turn on loudness in the kitchen | `sound_option` | `setting: loudness`, `value: on` / `off` |
+| `sonos.crossfade.on` / `.off` | turn on crossfade | `sound_option` | `setting: crossfade` |
+| `sonos.subwoofer.on` / `.off` | turn off the subwoofer in the living room | `sound_option` | `setting: subwoofer` |
+| `sonos.surround.on` / `.off` | turn off the surround speakers in the living room | `sound_option` | `setting: surround` |
+| `sonos.light.on` / `.off` | turn off the status light on the kitchen speaker | `device_option` | `setting: status_light`, `value: on` / `off` |
+| `sonos.buttons.lock` / `.unlock` | lock the buttons on the kitchen speaker | `device_option` | `setting: buttons`, `value: off` (locked) / `on` |
+| `sonos.queue.add` | add Formidable to the queue in the kitchen | `play_media` | `media {query, enqueue: add, type?}`; `type` only when the sentence said "the song", "the album" or "the playlist" |
+| `sonos.queue.next` | play Formidable next in the kitchen | `play_media` | `media {query, enqueue: next, type?}` |
+| `sonos.queue.next.up` | what plays next in the kitchen | `queue_next_up` | |
+| `sonos.queue.clear` | clear the queue in the kitchen | `queue_clear` | |
+| `sonos.line.in` | play the line in from the living room in the kitchen | `line_in` | `target` (where it is heard), `from` (the speaker whose input it is; left out when not said) |
+| `sonos.battery` | how much battery is left in the kitchen | `battery` | |
 | `sonos.what.is.playing` | what is playing in the kitchen | `now_playing` | |
 | `sonos.which.artist` | which artist is playing in the kitchen | `now_playing` | the answer names the artist only |
 | `sonos.speaker.info` | give me information about the kitchen speaker | `speaker_info` | |
@@ -132,7 +207,9 @@ The original skill's `sonos.authenticate` intent is gone: a music service is sig
 home bridge, not by voice on a shared hub.
 
 `test/test_verbs.py` holds a sentence for every row in English and in French, with the exact
-request.
+request. A number the request cannot hold ("a sleep timer for 30 hours", "bass at 40") sends
+nothing: the skill says the range (`error.sleep`, `error.seek`, `error.tone`,
+`error.speech_level`, `error.volume`).
 
 ### Reading the slots
 
@@ -155,6 +232,10 @@ neighbouring intent. So the skill reads every sentence itself:
 | a title, an artist, a service (`slots.name`) | spaces collapsed, a trailing comma and wrapping quotes removed; case, accents and other signs kept | `"Hey Ya!"` stays `Hey Ya!` |
 | a room (`slots.room`) | a leading article and the word "Sonos" removed, in English and French | "the Kitchen" is `Kitchen`; « l'Entrée » is `Entrée`; "the Sonos" is no room |
 | a level (`slots.level`) | figures or words to a whole number 0..100; a percent sign or word dropped | "30%", "thirty", « trente pour cent » are `30` |
+| a bass, treble or speech level (`slots.whole`) | figures or words to a whole number in the setting's range, with its sign | "minus 3", "-3", « moins trois » are `-3` |
+| a duration (`slots.minutes`, `slots.seconds`) | figures or words, said before "minutes" or "hours" (a sleep timer), "seconds" or "minutes" (a jump), to whole minutes or seconds | "two hours" is `120` minutes; "half an hour", « une demi » heure are `30`; "an hour" is `60`; "two minutes" in a jump is `120` seconds |
+| a length a line holds in words (`slots.worded_minutes`) | « d'une heure », « d'une demi-heure »: French shortens « de » before « une », the lines hold these two forms word for word and no slot carries a number | `60`, `30` |
+| a word where a room goes that is no room (`slots.NOT_ROOMS`) | not sent as a room: "music", "music player", "player", "speaker", "speakers", "music speaker(s)"; « musique », « lecteur (de musique) », « enceinte(s) (de musique) » | "pause the music on the speakers" has no `target`; "tv" is a room |
 | a service said after "on" or « sur » (`slots.peel_service`) | moved from the end of the title, or from where the room goes, to `provider`, when it is on the list in `service.entity` | « joue l'album Été 67 sur Spotify » asks Spotify for `Été 67` |
 
 Names are compared without regard to case or accents where they are compared at all (the service
@@ -168,7 +249,7 @@ reading before saying what was not found (`SonosSkill._ask_again`).
 
 ### Word lists
 
-In `en-US` and `fr-FR` each intent has a `.required` file, and 23 intents a `.blacklist` file,
+In `en-US` and `fr-FR` each intent has a `.required` file, and 41 intents a `.blacklist` file,
 beside its `.intent` file. The intent stages read them (OVOS-INTENT-2, sections 4.3 and 4.5) and
 so does the skill (`SonosSkill._kept_away`):
 
@@ -257,7 +338,7 @@ first; a value that cleans to nothing counts as absent. A number out of its rang
 | `music_muted`, `music_unmuted` | `music.muted.room` {player} · `music.muted`; `music.unmuted` |
 | `music_volume_set` / `_up` / `_down` | `music.volume_set` {level 0..100} · `.plain`, and the same for up and down |
 | `music_joined`, `music_unjoined` | `music.joined.with` {player, other} · `music.joined`; `music.unjoined.room` {player} · `music.unjoined` |
-| `music_targets`, `music_sources` | the names from `items`, joined as the language joins a list: `music.targets` {count, names} or `music.targets.none`; `music.sources` or `music.sources.none`. Only what is available; rooms rather than groups; 32 at most. |
+| `music_targets`, `music_sources` | the names from `items`, joined as the language joins a list: `music.targets` {count, names} or `music.targets.none`; `music.sources` or `music.sources.none`. Only what is available; every item is a room and is said, also the room that leads a group (the home sends it as a `group` under its own name; 0.1.0 left it out); a name that comes twice is said once; 32 at most. |
 | `music_player_unavailable` | `music.player_unavailable` {player} · `.plain` |
 | `music_provider_not_configured`, `music_provider_unknown` | `music.provider_not_configured` {provider} · `.plain`; `music.provider_unknown` {provider} · `.plain` |
 | `sonos_joined_all` | `sonos.joined_all.room` {player} · `sonos.joined_all` |
@@ -267,10 +348,24 @@ first; a value that cleans to nothing counts as absent. A number out of its rang
 | `sonos_speaker_info` | `sonos.speaker_info` {player, model, version} · `sonos.speaker_info.model` · `music.failed` |
 | `sonos_which_room` | `sonos.which_room` {count 0..32} · `.plain` |
 | `sonos_queue_end` | `sonos.queue_end` |
+| `music_transferred` | `music.transferred.room` {player} · `music.transferred` |
+| `sonos_sleep_set` | `sonos.sleep_set.room` {player, minutes 1..1439} · `sonos.sleep_set` {minutes} · `.plain`; for one minute `sonos.sleep_set.one.room` · `sonos.sleep_set.one` |
+| `sonos_sleep_remaining` | `sonos.sleep_remaining.room` {player, minutes 0..1439} · `sonos.sleep_remaining` · `.plain`; for one minute the `.one` forms, for less than a minute the `.soon` forms |
+| `sonos_sleep_cancelled`, `sonos_sleep_none` | `sonos.<key>.room` {player} · `sonos.<key>` |
+| `sonos_seek_done` | `done` |
+| `sonos_bass_set`, `sonos_treble_set` | `sonos.bass_set.room` {player, level -10..10} · `sonos.bass_set` {level} · `.plain`; below zero the `.minus` forms, which say "minus" and the level without its sign |
+| `sonos_loudness_on` / `_off`, `sonos_crossfade_on` / `_off`, `sonos_sub_on` / `_off`, `sonos_surround_on` / `_off`, `sonos_light_on` / `_off`, `sonos_buttons_locked` / `_unlocked`, `sonos_line_in`, `sonos_queue_cleared`, `sonos_queue_empty` | `sonos.<key>.room` {player} · `sonos.<key>` |
+| `sonos_next_up` | `sonos.next_up.by.room` {title, artist, player} · `sonos.next_up.by` · `sonos.next_up.room` · `sonos.next_up` {title} · `music.failed` |
+| `sonos_battery` | `sonos.battery.room` {player, percent 0..100} · `sonos.battery` {percent} · `music.failed` |
+| `sonos_battery_charging` | `sonos.battery_charging.room` {player, percent} · `sonos.battery_charging` {percent} · `.plain` |
+| `sonos_not_on_this_source` | by what was asked: after next or previous `sonos.not_on_this_source.skip` {player} · `.skip.plain` ("What is playing in Bureau can't be skipped, as with a radio station."); after a jump or a restart `sonos.not_on_this_source.seek` {player} · `.seek.plain`; after anything else (shuffle, repeat, crossfade) `sonos.not_on_this_source` {player} · `.plain` |
+| `sonos_fixed_volume`, `sonos_no_subwoofer`, `sonos_no_line_in`, `sonos_no_battery` | `sonos.<key>` {player} · `.plain` |
 | `sonos_provider_sign_in` | `sonos.provider_sign_in` {provider} · `.plain` |
 
 When the answer leaves `player` out and the sentence named one room, that room is said, except for
-`music_player_unavailable`, `music_joined` and `sonos_which_room`. A success with a key this
+`music_player_unavailable`, `music_joined` and `sonos_which_room`. For a sentence that
+named two rooms ("move the music from the kitchen to the bedroom") no room is taken from the
+sentence: the answer's own `player` is said, or none. A success with a key this
 version does not know says `done`. An error without a known key is said by its code:
 
 | `error_code` | Dialog |
@@ -313,14 +408,25 @@ version. What they say, by kind of line:
 | --- | --- | --- |
 | An original translation says it | 30: what started playing (title, artist, room), what is playing, nothing playing, nothing found (by album, artist, playlist, podcast, station, track), room not found, room muted, the room and service lists, service unknown or not set up, service needs a sign-in, speakers not reachable from the bridge, not a valid volume, the general failure | translated |
 | Placeholders only | 9: `music.playing`, `music.now_playing`, `music.now_paused` ("{title}"), `music.artist` ("{artist}"), `music.volume_set` / `_up` / `_down` ("{level} %"), `sonos.speaker_info` ("{player}: {model}, {version}"), `sonos.speaker_info.model` | no word to translate |
-| The translated general failure line ("Sonos could not complete that request. Please try again.") | 19: `link.none`, `link.offline`, `link.not_available`, `link.outdated`, `link.timeout`, `hub.unreachable`, `sonos.timeout`, `sonos.queue_end`, `error.busy`, `error.permission`, `error.unsupported`, `music.no_favorites`, and the plain forms of not found, room unavailable, service unknown, service not set up, sign-in needed, which room, no soundbar | translated, but it does not say what went wrong |
-| English | 46: `done`, `link.lost`, `music.paused`, `music.resumed`, `music.stopped`, `music.next`, `music.previous`, `music.shuffle_on`, `music.shuffle_off`, `music.repeat_off`, `music.repeat_one`, `music.repeat_all`, `music.muted`, `music.unmuted`, `music.joined`, `music.joined.with`, `music.unjoined`, `music.unjoined.room`, `music.favorites`, `music.favorites.room`, `music.playing.ok`, `music.queued.next`, `music.queued.next.plain`, `music.queued.add`, `music.queued.add.plain`, `music.now_paused.plain`, `music.artist.unknown`, `music.volume_set.plain`, `music.volume_up.plain`, `music.volume_down.plain`, `sonos.joined_all`, `sonos.joined_all.room`, `sonos.night_on`, `sonos.night_on.room`, `sonos.night_off`, `sonos.night_off.room`, `sonos.speech_on`, `sonos.speech_on.room`, `sonos.speech_off`, `sonos.speech_off.room`, `sonos.speech_level`, `sonos.speech_level.room`, `sonos.tv`, `sonos.tv.room`, `sonos.no_home_theater`, `sonos.which_room` | English, under a `# English: no translation yet` line |
+| The translated general failure line ("Sonos could not complete that request. Please try again.") | 14, none of them an answer key of the home: the link and the hub (`link.none`, `link.offline`, `link.not_available`, `link.outdated`, `link.timeout`, `hub.unreachable`, `sonos.timeout`), an error that comes with a code and no known key (`error.busy`, `error.permission`, `error.unsupported`), and a number this skill did not accept (`error.seek`, `error.sleep`, `error.speech_level`, `error.tone`) | translated, but it does not say what went wrong |
+| English | 136: `done`, `link.lost`, `music.paused`, `music.resumed`, `music.stopped`, `music.next`, `music.previous`, `music.shuffle_on`, `music.shuffle_off`, `music.repeat_off`, `music.repeat_one`, `music.repeat_all`, `music.muted`, `music.unmuted`, `music.joined`, `music.joined.with`, `music.unjoined`, `music.unjoined.room`, `music.favorites`, `music.favorites.room`, `music.playing.ok`, `music.queued.next`, `music.queued.next.plain`, `music.queued.add`, `music.queued.add.plain`, `music.now_paused.plain`, `music.artist.unknown`, `music.volume_set.plain`, `music.volume_up.plain`, `music.volume_down.plain`, `sonos.joined_all`, `sonos.joined_all.room`, `sonos.night_on`, `sonos.night_on.room`, `sonos.night_off`, `sonos.night_off.room`, `sonos.speech_on`, `sonos.speech_on.room`, `sonos.speech_off`, `sonos.speech_off.room`, `sonos.speech_level`, `sonos.speech_level.room`, `sonos.tv`, `sonos.tv.room`, `sonos.no_home_theater`, `sonos.which_room`, `music.no_favorites`, `sonos.queue_end`, the plain forms of not found, room unavailable, service unknown, service not set up, sign-in needed, which room and no soundbar (until 0.2.0 these nine said the general failure line), and 81 of the 85 dialogs added in 0.2.0 (sleep timer, bass and treble, loudness, crossfade, subwoofer, surround, status light, buttons, queue, line-in, battery, moving the music, and why a speaker or a source cannot do something) | English, under a `# English: no translation yet` line |
 
 Also in English in the 14 locales: the description in `locale/<lang>/skill.json`.
 
 In practice: in those languages a person hears their own language for what started playing, what
-is playing, and most failures; and English for the short confirmations ("Paused.", "Shuffle is
-on.", "Night sound is on for …") and for a few explanations.
+is playing, and the failures that have a translation; and English for the short confirmations
+("Paused.", "Shuffle is on.", "Night sound is on for …") and for every other answer of the home,
+including why something could not be done ("That speaker has no battery."). Until 0.2.0 nine of
+those were said as the general failure line in the person's language, which told nobody that a
+room was not found or that a service needed a sign-in. The general line is now kept for a failure
+of the link or the hub and for a number this skill refused.
+
+The requests added in 0.2.0 (the 34 intent files from `sonos.repeat.one` to `sonos.battery`)
+have no sentence in the 14 locales: nobody who speaks them has written one, and a machine-made
+sentence is not published. Their intent files are there and hold two comment lines, one of which
+names the slots of the English sentences, because the kit's locale check
+(`thalovant-skillkit check`) wants every locale to carry every file of `en-US` with the same
+slots. The intent stages register nothing for such a file.
 
 The sentences a person says in the 14 locales are the original skill's, with three mechanical
 changes: the `sonos.authenticate` sentences are removed; a volume or mute sentence that names no

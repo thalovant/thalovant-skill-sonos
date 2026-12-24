@@ -47,7 +47,7 @@ _INSIDE_WORD = frozenset({"Mn", "Mc", "Me", "Cf"})
 _ELIDED = {"de": "d", "le": "l", "la": "l", "que": "qu"}
 #: Signs written onto the first or the last word of a name, which belong to it: "#1 Crush",
 #: "Hey Ya!", "99%". Quotes and apostrophes are not among them: they stand around a name.
-_BEFORE = frozenset("#$@(+\u00bf\u00a1")
+_BEFORE = frozenset("#$@(+-\u2212\u00bf\u00a1")
 _AFTER = frozenset("!?%$)+*#.")
 #: The signs that end a sentence, not a name, when nothing is said after them.
 _FINAL = frozenset(".?!")

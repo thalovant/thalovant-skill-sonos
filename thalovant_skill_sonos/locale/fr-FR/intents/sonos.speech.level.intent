@@ -1,0 +1,4 @@
+(règle | mets) (l'amélioration vocale | l'amélioration des dialogues) (à | sur | au niveau) {level} (sur | dans) {speaker}
+(règle | mets) (l'amélioration vocale | l'amélioration des dialogues) (de | du) {speaker} (à | sur | au niveau) {level}
+(règle | mets) (l'amélioration vocale | l'amélioration des dialogues) (du | des) sonos (à | sur | au niveau) {level}
+(règle | mets) (l'amélioration vocale | l'amélioration des dialogues) (à | sur | au niveau) {level} sur (le | ) sonos

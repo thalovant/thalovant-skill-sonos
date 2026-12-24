@@ -2,7 +2,8 @@
 
 Every spoken request becomes one `Action`: a verb and its arguments, in the shapes the hub's router
 checks again before anything leaves the hub. The limits below are the connector's own (names of
-80 characters, a search of 120, a service name of 40, a volume from -100 to 100). They are kept
+80 characters, a search of 120, a service name of 40, a volume from -100 to 100, a sleep timer of
+0 to 1439 minutes, a jump of 1 to 3600 seconds, bass and treble from -10 to 10). They are kept
 here too because the skill cannot import the connector's definition: an argument that does not fit
 is refused here, with `InvalidArgument`, and nothing is put on the bus.
 
@@ -25,12 +26,26 @@ SHUFFLE = frozenset({"on", "off"})
 REPEAT = frozenset({"off", "one", "all"})
 HOME_THEATER = frozenset({"night_on", "night_off", "speech_on", "speech_off", "tv"})
 VOLUME_MODES = frozenset({"absolute", "relative"})
+#: Where a found title goes: played now, in place of the queue, after the title that plays, or
+#: at the end of the queue.
+ENQUEUE = frozenset({"play", "replace", "next", "add"})
+SEEK = frozenset({"forward", "back", "restart"})
+TONE = frozenset({"bass", "treble"})
+SOUND_OPTIONS = frozenset({"loudness", "crossfade", "subwoofer", "surround"})
+DEVICE_OPTIONS = frozenset({"status_light", "buttons"})
+
+#: The longest sleep timer, in minutes (one minute short of a day), the longest jump inside a
+#: title, in seconds, and how far bass and treble go either side of zero.
+MAX_SLEEP_MINUTES, MAX_SEEK_SECONDS, MAX_TONE = 1439, 3600, 10
 
 #: Every verb of the connector, and whether it changes something at home.
 VERBS: dict[str, bool] = {
     "play_media": True, "now_playing": False, "playback": True, "shuffle": True, "repeat": True,
     "volume": True, "mute": True, "unmute": True, "join": True, "join_all": True, "unjoin": True,
     "home_theater": True, "targets": False, "sources": False, "speaker_info": False,
+    "sleep_timer": True, "sleep_timer_status": False, "transfer": True, "seek": True,
+    "tone": True, "sound_option": True, "device_option": True, "queue_next_up": False,
+    "queue_clear": True, "line_in": True, "battery": False,
 }
 
 
@@ -52,8 +67,9 @@ class Action:
 
     @property
     def named(self) -> list[str]:
-        """The room names this request says (its target, then the other room of a group)."""
-        return [self.args[key]["name"] for key in ("target", "other")
+        """The room names this request says: its target, then the other room (of a group, of a
+        transfer, or the one whose line-in is played)."""
+        return [self.args[key]["name"] for key in ("target", "other", "from")
                 if isinstance(self.args.get(key), dict) and self.args[key].get("name")]
 
     @property
@@ -95,16 +111,34 @@ def action(verb: str, room: str | None = None, **fields: Any) -> Action:
     return Action(verb, args)
 
 
-def play(query: str, kind: str, room: str | None = None, *, artist: str | None = None,
-         provider: str | None = None) -> Action:
-    """Search for `query` as a `kind` and play it, only on `provider` when one was said."""
-    if kind not in MEDIA_TYPES:
+def whole(value: Any, low: int, high: int, what: str) -> int:
+    """`value` when it is a whole number from `low` to `high`, or raise `InvalidArgument`."""
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise InvalidArgument(f"{what} is a whole number from {low} to {high}")
+    return value
+
+
+def play(query: str, kind: str | None, room: str | None = None, *, artist: str | None = None,
+         provider: str | None = None, enqueue: str | None = None) -> Action:
+    """Search for `query` as a `kind` and play it, only on `provider` when one was said.
+
+    `kind` None leaves the search open ("add Formidable to the queue" names no kind). `enqueue`
+    says where the title goes when it is not simply played: `next` after the title that plays,
+    `add` at the end of the queue.
+    """
+    if kind is not None and kind not in MEDIA_TYPES:
         raise InvalidArgument(f"unknown media type {kind!r}")
-    media: dict = {"query": text(query, MAX_QUERY), "type": kind}
+    if enqueue is not None and enqueue not in ENQUEUE:
+        raise InvalidArgument(f"unknown place in the queue {enqueue!r}")
+    media: dict = {"query": text(query, MAX_QUERY)}
+    if kind is not None:
+        media["type"] = kind
     if artist:
         media["artist"] = text(artist, MAX_QUERY)
     if provider:
         media["provider"] = text(provider, MAX_PROVIDER)
+    if enqueue is not None:
+        media["enqueue"] = enqueue
     return action("play_media", room, media=media)
 
 
@@ -171,6 +205,78 @@ def home_theater(value: str, room: str | None = None, level: int | None = None) 
     return action("home_theater", room, value=value, level=level)
 
 
+def sleep_timer(minutes: int, room: str | None = None) -> Action:
+    """Stop the music of the room's group after `minutes` (1 to 1439); 0 cancels the timer."""
+    return action("sleep_timer", room,
+                  minutes=whole(minutes, 0, MAX_SLEEP_MINUTES, "a sleep timer, in minutes,"))
+
+
+def sleep_timer_status(room: str | None = None) -> Action:
+    """How long the sleep timer has left."""
+    return action("sleep_timer_status", room)
+
+
+def transfer(room: str | None = None, source: str | None = None) -> Action:
+    """Move the music to `room` (none: the room of the device that heard it), from `source` or,
+    with none, from the only group that is playing. It then plays in `room` alone."""
+    return action("transfer", room, other=target(source))
+
+
+def seek(value: str, room: str | None = None, seconds: int | None = None) -> Action:
+    """Go `forward` or `back` in the title that plays, by `seconds` (the home takes 30 when none
+    is given), or `restart` it."""
+    if value not in SEEK:
+        raise InvalidArgument(f"unknown seek {value!r}")
+    if seconds is not None:
+        if value == "restart":
+            raise InvalidArgument("a restart takes no seconds")
+        whole(seconds, 1, MAX_SEEK_SECONDS, "a jump, in seconds,")
+    return action("seek", room, value=value, seconds=seconds)
+
+
+def tone(setting: str, value: int, room: str | None = None, *, relative: bool = False) -> Action:
+    """Set a room's `bass` or `treble` to `value` (-10 to 10), or step it by `value`."""
+    if setting not in TONE:
+        raise InvalidArgument(f"unknown tone setting {setting!r}")
+    whole(value, -MAX_TONE, MAX_TONE, setting)
+    return action("tone", room, setting=setting, value=value,
+                  mode="relative" if relative else "absolute")
+
+
+def sound_option(setting: str, on: bool, room: str | None = None) -> Action:
+    """Switch a room's loudness, its group's crossfade, its subwoofer or its surround speakers."""
+    if setting not in SOUND_OPTIONS:
+        raise InvalidArgument(f"unknown sound option {setting!r}")
+    return action("sound_option", room, setting=setting, value="on" if on else "off")
+
+
+def device_option(setting: str, on: bool, room: str | None = None) -> Action:
+    """Switch a speaker's status light or its buttons; buttons off are locked."""
+    if setting not in DEVICE_OPTIONS:
+        raise InvalidArgument(f"unknown device option {setting!r}")
+    return action("device_option", room, setting=setting, value="on" if on else "off")
+
+
+def queue_next_up(room: str | None = None) -> Action:
+    """What the queue plays next."""
+    return action("queue_next_up", room)
+
+
+def queue_clear(room: str | None = None) -> Action:
+    """Empty the queue."""
+    return action("queue_clear", room)
+
+
+def line_in(room: str | None = None, source: str | None = None) -> Action:
+    """Make a line-in what `room` plays: its own, or the one of the room `source`."""
+    return action("line_in", room, **{"from": target(source)})
+
+
+def battery(room: str | None = None) -> Action:
+    """How full a room's battery is."""
+    return action("battery", room)
+
+
 def now_playing(room: str | None = None) -> Action:
     """What is playing."""
     return action("now_playing", room)
@@ -192,8 +298,11 @@ def sources() -> Action:
 
 
 __all__ = [
-    "HOME_THEATER", "MAX_NAME", "MAX_PROVIDER", "MAX_QUERY", "MEDIA_TYPES", "PLAYBACK", "REPEAT",
-    "SHUFFLE", "VERBS", "VOLUME_MODES", "Action", "InvalidArgument", "action", "home_theater",
-    "join", "join_all", "mute", "now_playing", "play", "playback", "repeat", "shuffle", "sources",
-    "speaker_info", "target", "targets", "text", "unjoin", "volume",
+    "DEVICE_OPTIONS", "ENQUEUE", "HOME_THEATER", "MAX_NAME", "MAX_PROVIDER", "MAX_QUERY",
+    "MAX_SEEK_SECONDS", "MAX_SLEEP_MINUTES", "MAX_TONE", "MEDIA_TYPES", "PLAYBACK", "REPEAT", "SEEK",
+    "SHUFFLE", "SOUND_OPTIONS", "TONE", "VERBS", "VOLUME_MODES", "Action", "InvalidArgument",
+    "action", "battery", "device_option", "home_theater", "join", "join_all", "line_in", "mute",
+    "now_playing", "play", "playback", "queue_clear", "queue_next_up", "repeat", "seek", "shuffle",
+    "sleep_timer", "sleep_timer_status", "sound_option", "sources", "speaker_info", "target",
+    "targets", "text", "tone", "transfer", "unjoin", "volume", "whole",
 ]

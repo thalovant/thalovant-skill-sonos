@@ -1,9 +1,12 @@
 """Whose sentence it is: the gate on the router's stamp, in each link state, and the hand-back that
-leaves exactly one skill answering on a hub that also runs the music, media, home and volume skills."""
+leaves exactly one skill answering on a hub that also runs the music, media, home, volume, timer
+and alarm skills."""
 from __future__ import annotations
 
 import pytest
-from house import SKILL_ID, said
+from house import OTHER_SKILL, SKILL_ID, said
+
+import thalovant_skill_sonos
 
 PAUSE = "sonos.pause.music.intent"
 
@@ -85,8 +88,115 @@ def test_a_link_the_client_wrote_itself_is_not_believed(house) -> None:
 ])
 def test_music_assistant_online_takes_its_sentences_when_sonos_is_not_said(
         house, intent, lang, sentence) -> None:
+    """The hub's stages say another skill would take the sentence: it is handed back."""
     house.hear(intent, said(sentence, lang=lang, music="online"))
     assert_handed_back(house, sentence)
+    assert [asked.data["utterance"] for asked in house.pipeline.asked] == [sentence]
+
+
+@pytest.mark.parametrize(("intent", "lang", "sentence", "verb"), [
+    ("sonos.next.music.intent", "en-US", "next song in the kitchen", "playback"),
+    ("sonos.what.is.playing.intent", "en-US", "what is currently playing", "now_playing"),
+    ("sonos.repeat.on.intent", "en-US", "enable repeat mode", "repeat"),
+    ("sonos.service.intent", "en-US", "list my music services", "sources"),
+    ("sonos.track.intent", "fr-FR", "joue la chanson Formidable dans la cuisine", "play_media"),
+    ("sonos.next.music.intent", "fr-FR", "passe à la chanson suivante dans la cuisine", "playback"),
+])
+def test_music_assistant_online_and_no_other_skill_would_take_the_sentence(
+        house, intent, lang, sentence, verb) -> None:
+    """Handed back, such a sentence reached nobody (measured, see AUDIT.md): it is answered here."""
+    house.pipeline.taker = None
+    house.hear(intent, said(sentence, lang=lang, music="online"))
+    assert house.handed_back() == []
+    assert house.router.last().data["verb"] == verb
+    assert len(house.spoken()) == 1 and len(house.pipeline.asked) == 1
+
+
+def test_the_question_leaves_this_skill_out_and_keeps_the_stages_that_match_an_intent(house) -> None:
+    heard = said("pause the music", music="online", session="zoé")
+    house.hear(PAUSE, heard)
+    asked = house.pipeline.asked[0]
+    assert asked.msg_type == "intent.service.intent.get"
+    assert asked.data == {"utterance": "pause the music", "lang": "en-US"}
+    session = asked.context["session"]
+    assert session["blacklisted_skills"] == [SKILL_ID]
+    assert session["pipeline"] == [
+        "ovos-padatious-pipeline-plugin-high", "ovos-adapt-pipeline-plugin-high",
+        "ovos-m2v-prototype-pipeline-high", "ovos-m2v-prototype-pipeline-medium"]
+    assert session["session_id"] == "zoé:sonos_probe"  # the person's own session is not rewritten
+    assert asked.context["thalovant_connector"] == heard.context["thalovant_connector"]
+    assert heard.context["session"]["session_id"] == "zoé"
+    assert "blacklisted_skills" not in heard.context["session"]
+    assert len(heard.context["session"]["pipeline"]) == 9
+
+
+def test_each_wording_of_the_sentence_is_asked_until_a_skill_takes_one(house) -> None:
+    house.pipeline.taker = lambda sentence: OTHER_SKILL if "what is" in sentence else None
+    house.hear("sonos.what.is.playing.intent",
+               said("what is currently playing", music="online",
+                    utterances=["what's currently playing", "what is currently playing"]))
+    assert [asked.data["utterance"] for asked in house.pipeline.asked] == [
+        "what's currently playing", "what is currently playing"]
+    assert_handed_back(house, "what is currently playing")
+
+
+def test_a_match_that_names_this_skill_again_is_nobody_else(house) -> None:
+    house.pipeline.taker = SKILL_ID  # a stage that does not read the session's list
+    house.hear(PAUSE, said("pause the music", music="online"))
+    assert house.handed_back() == [] and house.router.last().data["verb"] == "playback"
+
+
+def test_a_core_that_does_not_answer_the_question_gets_the_sentence_back(house, monkeypatch) -> None:
+    """What the skill did before it could ask, and the question is not asked again for a while."""
+    monkeypatch.setattr(thalovant_skill_sonos, "PROBE_SECONDS", 0.05)
+    house.pipeline.mode = "silent"
+    house.hear(PAUSE, said("pause the music", music="online"))
+    assert_handed_back(house, "pause the music")
+    assert len(house.pipeline.asked) == 1
+    house.hear("sonos.repeat.on.intent", said("enable repeat mode", music="online", device="8"))
+    assert len(house.handed_back()) == 2 and len(house.pipeline.asked) == 1
+
+
+def test_a_session_with_no_stage_to_ask_gets_the_sentence_back(house) -> None:
+    heard = said("pause the music", music="online")
+    heard.context["session"]["pipeline"] = ["ovos-converse-pipeline-plugin",
+                                            "ovos-persona-pipeline-plugin-low"]
+    house.hear(PAUSE, heard)
+    assert_handed_back(house, "pause the music")
+    assert house.pipeline.asked == []
+
+
+def test_a_reply_to_another_question_is_not_taken_for_the_answer(house, monkeypatch) -> None:
+    from ovos_bus_client.message import Message
+
+    monkeypatch.setattr(thalovant_skill_sonos, "PROBE_SECONDS", 0.05)
+    house.pipeline.mode = "silent"
+
+    def forged(question: Message) -> None:
+        """Somebody answers "nobody" without the question's own key."""
+        house.bus.emit(Message("intent.service.intent.reply", {"intent": None},
+                               {"sonos_probe": "not-the-one"}))
+
+    house.bus.on("intent.service.intent.get", forged)
+    try:
+        house.hear(PAUSE, said("pause the music", music="online"))
+    finally:
+        house.bus.remove("intent.service.intent.get", forged)
+    assert_handed_back(house, "pause the music")
+
+
+@pytest.mark.parametrize(("intent", "sentence", "links"), [
+    (PAUSE, "pause the music", {}),  # no Music Assistant link: nothing to ask
+    (PAUSE, "pause the sonos", {"music": "online"}),  # says Sonos
+    (PAUSE, "pause the music in the kitchen", {"music": "online"}),  # a room, and not its own
+    ("sonos.night.on.intent", "turn on night mode in the kitchen", {"music": "online"}),
+    ("sonos.sleep.set.intent", "set a sleep timer for 30 minutes", {"music": "online"}),
+    (PAUSE, "pause the music", {"music": "online", "sonos": "none"}),  # no Sonos link: never ours
+    ("sonos.volume.up.intent", "volume up", {"music": "online"}),  # the Volume skill's
+])
+def test_nothing_is_asked_when_the_stamp_and_the_sentence_settle_it(house, intent, sentence, links) -> None:
+    house.hear(intent, said(sentence, **links))
+    assert house.pipeline.asked == []
 
 
 @pytest.mark.parametrize(("intent", "lang", "sentence", "verb", "room"), [
@@ -269,11 +379,16 @@ def test_the_fallback_claims_nothing_on_a_hub_whose_router_says_nothing(house) -
     assert house.skill.can_answer(said("pause the sonos", stamped=False)) is False
 
 
-def test_the_fallback_leaves_music_assistant_its_sentences(house) -> None:
-    assert house.skill.can_answer(said("pause the music", music="online")) is False
-    assert house.skill.can_answer(said("next song in the kitchen", music="online")) is False
-    assert house.skill.can_answer(said("pause the music in the kitchen", music="online")) is True
-    assert house.skill.can_answer(said("pause the sonos", music="online")) is True
+def test_the_fallback_takes_what_no_stage_matched_with_music_assistant_online_too(house) -> None:
+    """A sentence reaches the fallback when no intent of any skill matched it, or when the skill
+    that matched gave it back: nobody else would take it, and nothing needs to be asked."""
+    for sentence in ("pause the music", "next song in the kitchen", "pause the music in the kitchen",
+                     "pause the sonos"):
+        assert house.skill.can_answer(said(sentence, music="online")) is True
+    assert house.pipeline.asked == []
+    assert house.skill.handle_fallback(said("next song in the kitchen", music="online")) is True
+    assert house.router.last().data["args"] == {"target": {"name": "kitchen"}, "value": "next"}
+    assert house.pipeline.asked == []
 
 
 @pytest.mark.parametrize(("lang", "sentence"), [("en-US", "volume up"), ("en-US", "mute"),
@@ -387,10 +502,9 @@ def test_a_sentence_is_handed_back_in_the_letters_it_was_said_in(house) -> None:
 # -- the word lists that keep an intent away from a sentence ----------------------------------
 
 @pytest.mark.parametrize(("intent", "lang", "sentence"), [
-    ("sonos.group.intent", "en-US", "add Formidable to the queue"),
     ("sonos.group.intent", "en-US", "add 30 to my playlist"),
-    ("sonos.group.intent", "fr-FR", "ajoute Formidable à la file d'attente"),
-    ("sonos.group.intent", "en-US", "add Formidable to the music queue"),
+    ("sonos.group.intent", "en-US", "add the queue to my favorites"),
+    ("sonos.group.intent", "fr-FR", "ajoute ça à ma playlist"),
     ("sonos.volume.up.intent", "fr-FR", "monte le son du film"),
     ("sonos.volume.down.intent", "fr-FR", "baisse le son du film"),
     ("sonos.tv.intent", "fr-FR", "mets un film au hasard sur la télé"),
@@ -442,7 +556,7 @@ def test_every_line_of_an_intent_holds_one_of_its_required_words(house, lang) ->
 
     intents = Path(thalovant_skill_sonos.__file__).parent / "locale" / lang / "intents"
     files = sorted(intents.glob("*.intent"))
-    assert len(files) == 35
+    assert len(files) == 69
     for path in files:
         required = house.skill._phrases(path.name, "required", lang)
         assert required and not any(phrase.startswith(("one of", "a sentence")) for phrase in required)
@@ -458,3 +572,213 @@ def test_saying_sonos_keeps_a_play_sentence_with_music_assistant_online(house) -
     house.hear("sonos.album.intent", said("play the album Rumours on the Sonos", music="online"))
     assert house.handed_back() == []
     assert house.router.last().data["args"] == {"media": {"query": "Rumours", "type": "album"}}
+
+
+# -- round 2: beside the Timer, Home, Media, Volume and battery skills -------------------------
+
+def test_a_timer_is_never_a_sleep_timer(house) -> None:
+    """ "Set a timer for 30 minutes" is the Timer skill's: the word "sleep" is not in it."""
+    house.hear("sonos.sleep.set.intent", said("set a timer for 30 minutes", minutes="30"))
+    assert_handed_back(house, "set a timer for 30 minutes")
+
+
+@pytest.mark.parametrize("state", ["none", "unavailable", None])
+def test_a_sleep_timer_in_a_home_without_sonos_is_handed_back(house, state) -> None:
+    """There the Timer skill takes it, as a timer called "sleep"."""
+    house.hear("sonos.sleep.set.intent", said("set a sleep timer for 30 minutes", sonos=state))
+    assert_handed_back(house, "set a sleep timer for 30 minutes")
+
+
+@pytest.mark.parametrize("music", [None, "online"])
+def test_a_sleep_timer_in_a_home_with_sonos_is_sent_without_a_room(house, music) -> None:
+    house.hear("sonos.sleep.set.intent", said("set a sleep timer for 30 minutes", music=music))
+    assert house.handed_back() == [] and house.pipeline.asked == []
+    assert house.router.last().data["args"] == {"minutes": 30}
+
+
+def test_stopping_the_music_now_and_stopping_it_later_are_two_requests(house) -> None:
+    house.hear("sonos.stop.music.intent", said("stop the music in the kitchen"))
+    assert house.router.last().data["verb"] == "playback"
+    house.hear("sonos.stop.music.intent", said("stop the music in 5 minutes"))
+    assert (house.router.last().data["verb"], house.router.last().data["args"]) == (
+        "sleep_timer", {"minutes": 5})
+    house.hear("sonos.stop.music.intent", said("arrête la musique dans la cuisine dans dix minutes",
+                                               lang="fr-FR"))
+    assert house.router.last().data["args"] == {"target": {"name": "cuisine"}, "minutes": 10}
+
+
+NAMELESS = [
+    # intent, language, the sentence with neither a room nor Sonos, slots a stage might extract
+    ("sonos.light.off.intent", "en-US", "turn off the light", {}),
+    ("sonos.light.off.intent", "en-US", "turn off the status light", {}),
+    ("sonos.light.off.intent", "en-US", "turn off the light in the kitchen", {"speaker": "the kitchen"}),
+    ("sonos.light.on.intent", "fr-FR", "allume la lumière", {}),
+    ("sonos.light.off.intent", "fr-FR", "éteins le voyant", {}),
+    ("sonos.buttons.lock.intent", "en-US", "lock the buttons", {}),
+    ("sonos.buttons.lock.intent", "en-US", "lock the front door", {"speaker": "front door"}),
+    ("sonos.battery.intent", "en-US", "what is the battery level", {}),
+    ("sonos.battery.intent", "en-US", "how much battery is left", {}),
+    ("sonos.battery.intent", "fr-FR", "quel est le niveau de batterie", {}),
+    ("sonos.bass.up.intent", "en-US", "turn up the bass", {}),
+    ("sonos.bass.set.intent", "en-US", "set the bass to 5", {"level": "5"}),
+    ("sonos.treble.down.intent", "en-US", "less treble", {}),
+    ("sonos.bass.up.intent", "fr-FR", "monte les basses", {}),
+    ("sonos.volume.up.intent", "en-US", "turn up the bass", {}),  # and it is no volume either
+    ("sonos.volume.up.intent", "fr-FR", "monte les aigus", {}),
+    ("sonos.loudness.on.intent", "en-US", "turn on loudness", {}),
+    ("sonos.subwoofer.off.intent", "en-US", "turn off the subwoofer", {}),
+    ("sonos.surround.on.intent", "en-US", "turn on surround sound", {}),
+    ("sonos.line.in.intent", "en-US", "switch to line in", {}),
+    ("sonos.seek.forward.intent", "en-US", "skip forward 30 seconds", {"seconds": "30"}),
+    ("sonos.seek.back.intent", "en-US", "go back 10 seconds", {"seconds": "10"}),
+    ("sonos.seek.forward.intent", "fr-FR", "avance de 30 secondes", {"seconds": "30"}),
+    ("sonos.seek.back.intent", "fr-FR", "recule d'une minute", {"minutes": "une"}),
+]
+
+
+@pytest.mark.parametrize(("intent", "lang", "sentence", "slots"), NAMELESS,
+                         ids=[f"{row[1]}:{row[2]}" for row in NAMELESS])
+@pytest.mark.parametrize("music", [None, "online"])
+def test_what_another_skill_plausibly_owns_needs_a_room_or_the_word_sonos(
+        house, intent, lang, sentence, slots, music) -> None:
+    """A light, buttons, a battery, bass, a subwoofer, a line-in, a jump in what plays: without a
+    room and without "Sonos" the sentence goes back, whatever the hub's stages would say."""
+    house.pipeline.taker = None
+    house.hear(intent, said(sentence, lang=lang, music=music, **slots))
+    assert_handed_back(house, sentence)
+    assert house.pipeline.asked == []
+    assert house.skill.can_answer(said(sentence, lang=lang, music=music, **slots)) is False
+
+
+NAMED = [
+    ("sonos.light.off.intent", "en-US", "turn off the status light in the kitchen", "device_option",
+     {"target": {"name": "kitchen"}, "setting": "status_light", "value": "off"}),
+    ("sonos.light.off.intent", "en-US", "turn off the sonos light", "device_option",
+     {"setting": "status_light", "value": "off"}),
+    ("sonos.light.on.intent", "fr-FR", "allume le voyant du sonos", "device_option",
+     {"setting": "status_light", "value": "on"}),
+    ("sonos.buttons.lock.intent", "en-US", "lock the sonos buttons", "device_option",
+     {"setting": "buttons", "value": "off"}),
+    ("sonos.battery.intent", "en-US", "what is the sonos battery level", "battery", {}),
+    ("sonos.battery.intent", "fr-FR", "quel est le niveau de batterie du sonos", "battery", {}),
+    ("sonos.bass.up.intent", "en-US", "turn up the sonos bass", "tone",
+     {"setting": "bass", "value": 2, "mode": "relative"}),
+    ("sonos.volume.up.intent", "en-US", "turn up the bass in the kitchen", "tone",
+     {"target": {"name": "kitchen"}, "setting": "bass", "value": 2, "mode": "relative"}),
+    ("sonos.seek.forward.intent", "en-US", "skip forward 30 seconds in this song", "seek",
+     {"value": "forward", "seconds": 30}),
+    ("sonos.seek.forward.intent", "en-US", "skip forward 30 seconds on the sonos", "seek",
+     {"value": "forward", "seconds": 30}),
+    ("sonos.seek.back.intent", "fr-FR", "recule de 10 secondes dans cette chanson", "seek",
+     {"value": "back", "seconds": 10}),
+    ("sonos.crossfade.on.intent", "en-US", "turn on crossfade", "sound_option",
+     {"setting": "crossfade", "value": "on"}),  # only a music system has it
+    ("sonos.line.in.intent", "en-US", "switch the sonos to line in", "line_in", {}),
+]
+
+
+@pytest.mark.parametrize(("intent", "lang", "sentence", "verb", "args"), NAMED,
+                         ids=[f"{row[1]}:{row[2]}" for row in NAMED])
+@pytest.mark.parametrize("music", [None, "online"])
+def test_the_same_request_with_a_room_the_word_sonos_or_the_music_is_sent(
+        house, intent, lang, sentence, verb, args, music) -> None:
+    house.pipeline.taker = None
+    house.hear(intent, said(sentence, lang=lang, music=music))
+    assert house.handed_back() == []
+    request = house.router.last().data
+    assert (request["verb"], request["args"]) == (verb, args)
+
+
+def test_a_jump_that_names_the_music_stays_here_with_music_assistant_online(house) -> None:
+    """No other music skill of a hub has a sentence for it. Asked, the stages named the Media
+    skill, whose line takes "this song" for a screen (measured: « avance de 30 secondes dans la
+    chanson » was handed to it). So nothing is asked."""
+    house.hear("sonos.seek.forward.intent", said("skip forward 30 seconds in this song", music="online"))
+    assert house.handed_back() == []
+    assert house.pipeline.asked == []
+    request = house.router.last().data
+    assert (request["verb"], request["args"]) == ("seek", {"value": "forward", "seconds": 30})
+
+
+@pytest.mark.parametrize(("lang", "sentence"), [
+    ("en-US", "add milk to the shopping list"),
+    ("en-US", "add the dentist to my calendar"),
+    ("fr-FR", "ajoute du lait à la liste de courses"),
+    ("fr-FR", "ajoute le dentiste au calendrier"),
+])
+def test_a_thing_added_to_a_list_is_not_a_room_that_joins_another(house, lang, sentence) -> None:
+    """The template engine read "add milk to the shopping list" as "add {room} to {room}" in a
+    home with Sonos (measured beside six other skills of a hub)."""
+    house.hear("sonos.group.intent", said(sentence, lang=lang, group_speaker="milk",
+                                          speaker="the shopping list"))
+    assert house.router.requests == []
+    assert_handed_back(house, sentence)
+
+
+@pytest.mark.parametrize(("intent", "lang", "sentence", "line"), [
+    ("sonos.bass.set.intent", "en-US", "set the bass to 15 in the kitchen",
+     "Bass and treble go from minus ten to ten. Say a whole number."),
+    ("sonos.treble.set.intent", "fr-FR", "règle les aigus à moins 12 dans la cuisine",
+     "Les basses et les aigus vont de moins dix à dix. Dis un nombre entier."),
+    ("sonos.sleep.set.intent", "en-US", "set a sleep timer for 0 minutes",
+     "A sleep timer goes from one minute to twenty-three hours and fifty-nine minutes. "
+     "Say a whole number of minutes or hours."),
+    ("sonos.sleep.set.intent", "en-US", "set a sleep timer for 30 hours",
+     "A sleep timer goes from one minute to twenty-three hours and fifty-nine minutes. "
+     "Say a whole number of minutes or hours."),
+    ("sonos.sleep.after.intent", "fr-FR", "arrête la musique dans beaucoup de minutes",
+     "Une minuterie de veille va d'une minute à vingt-trois heures cinquante-neuf. "
+     "Dis un nombre entier de minutes ou d'heures."),
+    ("sonos.seek.forward.intent", "en-US", "skip forward 90 minutes in the kitchen",
+     "I can move from one second to one hour inside a song. Say a whole number of seconds or minutes."),
+    ("sonos.speech.level.intent", "en-US", "set speech enhancement to 7 in the living room",
+     "The speech level goes from zero to four. Say a whole number."),
+])
+def test_a_number_the_home_cannot_take_is_explained_and_not_sent(house, intent, lang, sentence, line) -> None:
+    house.hear(intent, said(sentence, lang=lang))
+    assert house.router.requests == [] and house.handed_back() == []
+    assert house.spoken() == [line]
+
+
+# -- words that are said where a room goes and name none --------------------------------------
+
+@pytest.mark.parametrize(("intent", "lang", "sentence", "slot", "verb", "args"), [
+    ("sonos.mute.intent", "en-US", "mute the music player", "the music player", "mute", {}),
+    ("sonos.ungroup.intent", "en-US", "ungroup the speakers", "the speakers", "unjoin", {}),
+    ("sonos.pause.music.intent", "en-US", "pause the music on the speakers", "the speakers", "playback",
+     {"value": "pause"}),
+    ("sonos.volume.down.intent", "fr-FR", "baisse le son de la musique", "la musique", "volume",
+     {"value": -10, "mode": "relative"}),
+    ("sonos.volume.down.intent", "fr-FR", "baisse le son du lecteur de musique", "lecteur de musique",
+     "volume", {"value": -10, "mode": "relative"}),
+])
+def test_the_music_said_where_a_room_goes_is_sent_without_a_room(
+        house, intent, lang, sentence, slot, verb, args) -> None:
+    """Sent as a room called "the music player", the home answered that it has no such room."""
+    house.hear(intent, said(sentence, lang=lang, speaker=slot))
+    assert house.handed_back() == []
+    request = house.router.last().data
+    assert (request["verb"], request["args"]) == (verb, args)
+
+
+def test_the_music_said_where_a_room_goes_is_music_assistant_s_when_its_link_is_online(house) -> None:
+    house.hear("sonos.mute.intent", said("mute the music player", music="online", speaker="the music player"))
+    assert_handed_back(house, "mute the music player")
+
+
+def test_a_room_whose_name_holds_the_word_music_is_still_a_room(house) -> None:
+    house.hear("sonos.mute.intent", said("mute the speaker in the music room"))
+    assert house.router.last().data["args"] == {"target": {"name": "music room"}}
+
+
+def test_the_tv_is_still_a_room(house) -> None:
+    house.hear("sonos.volume.up.intent", said("raise the volume on the tv"))
+    assert house.router.last().data["args"]["target"] == {"name": "tv"}
+
+
+def test_a_volume_sentence_that_names_nothing_is_still_the_device_s_own(house) -> None:
+    house.hear("sonos.volume.down.intent", said("turn it down a little", speaker="it"))
+    assert house.router.last().data["args"]["target"] == {"name": "it"}  # a word no list holds
+    house.reset()
+    house.hear("sonos.volume.down.intent", said("turn down the volume"))
+    assert_handed_back(house, "turn down the volume")

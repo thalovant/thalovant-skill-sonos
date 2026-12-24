@@ -1,0 +1,7 @@
+(move | transfer | send) the music from {group_speaker} to {speaker}
+(move | transfer | send) the music to {speaker} from {group_speaker}
+(transfer | send) (the | this) music to {speaker}
+(move | transfer | send | bring) (the | this) music (here | to this room)
+(move | transfer | send | bring) the music from {group_speaker} (here | to this room)
+(move | transfer | send) the sonos music to {speaker}
+(move | transfer | send | bring) the sonos music (here | to this room)

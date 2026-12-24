@@ -1,0 +1,5 @@
+(switch | set | change) {speaker} to (the | ) (line in | line input | aux | aux input | auxiliary input)
+play (the | ) (line in | line input | aux | aux input | auxiliary input) (on | in) {speaker}
+play (the | ) (line in | line input | aux | aux input | auxiliary input) (of | from) {group_speaker} (on | in) {speaker}
+(switch | set | change) (the | ) sonos to (the | ) (line in | line input | aux | aux input | auxiliary input)
+play (the | ) (line in | line input | aux | aux input | auxiliary input) on (the | ) sonos

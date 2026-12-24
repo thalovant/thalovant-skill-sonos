@@ -19,13 +19,15 @@ control on the same network, use the original skill,
 
 - `SonosSkill._ours` in [`__init__.py`](../thalovant_skill_sonos/__init__.py): the order in which
   the skill decides to answer, hand back or say that the home is offline.
+- `SonosSkill._wanted_elsewhere` in the same file: the question to the core, "would another skill
+  take this sentence?", asked before a sentence is handed back because Music Assistant is online.
 - `INTENTS` and `ANSWERS` in the same file: the two tables everything else follows.
 - `ConnectorLink.ask` in [`connector.py`](../thalovant_skill_sonos/connector.py): one request, one
   answer, matched on the request id and the turn's session.
 - `OwnLines.read` in [`lines.py`](../thalovant_skill_sonos/lines.py): a sentence read against the
   skill's own lines, each slot as it was said.
 - [`slots.py`](../thalovant_skill_sonos/slots.py): the one place a said value is changed (a
-  room's article, a level, a service said after "on").
+  room's article, a level, a duration, a signed setting, a service said after "on").
 - `SonosSkill.can_answer` and `_kept_away` in `__init__.py`: the fallback claim, and the word
   lists that keep an intent away from a sentence.
 - [`test/parsing.py`](../test/parsing.py): the parsing cases, the stages of a hub, and the bench

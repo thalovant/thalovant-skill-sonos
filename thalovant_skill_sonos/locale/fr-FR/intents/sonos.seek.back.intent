@@ -1,0 +1,20 @@
+(recule | rembobine) de {seconds} (seconde | secondes) (sur | dans) {speaker}
+(reviens | retourne) en arrière de {seconds} (seconde | secondes) (sur | dans) {speaker}
+(recule | rembobine) de {seconds} (seconde | secondes) dans (la | cette) (chanson | musique)
+(recule | rembobine) de {seconds} (seconde | secondes) dans (le | ce) (morceau | titre)
+(reviens | retourne) en arrière de {seconds} (seconde | secondes) dans (la | cette) (chanson | musique)
+(reviens | retourne) en arrière de {seconds} (seconde | secondes) dans (le | ce) (morceau | titre)
+(recule | rembobine) (la | cette) (chanson | musique) de {seconds} (seconde | secondes)
+(recule | rembobine) (le | ce) (morceau | titre) de {seconds} (seconde | secondes)
+(recule | rembobine) de {seconds} (seconde | secondes) sur (le | ) sonos
+(reviens | retourne) en arrière de {seconds} (seconde | secondes) sur (le | ) sonos
+(recule | rembobine) de {minutes} (minute | minutes) (sur | dans) {speaker}
+(reviens | retourne) en arrière de {minutes} (minute | minutes) (sur | dans) {speaker}
+(recule | rembobine) de {minutes} (minute | minutes) dans (la | cette) (chanson | musique)
+(recule | rembobine) de {minutes} (minute | minutes) dans (le | ce) (morceau | titre)
+(reviens | retourne) en arrière de {minutes} (minute | minutes) dans (la | cette) (chanson | musique)
+(reviens | retourne) en arrière de {minutes} (minute | minutes) dans (le | ce) (morceau | titre)
+(recule | rembobine) (la | cette) (chanson | musique) de {minutes} (minute | minutes)
+(recule | rembobine) (le | ce) (morceau | titre) de {minutes} (minute | minutes)
+(recule | rembobine) de {minutes} (minute | minutes) sur (le | ) sonos
+(reviens | retourne) en arrière de {minutes} (minute | minutes) sur (le | ) sonos
