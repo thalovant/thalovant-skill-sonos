@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.1.0a1 (2026-12-24)
+## 0.1.0 (2026-12-24)
 
-First version of the Thalovant fork of
+First release of the Thalovant fork of
 [smartgic/skill-sonos-controller](https://github.com/smartgic/skill-sonos-controller) 0.3.0.
-Pre-release: not tagged, not published.
+A final version, not a pre-release: production hubs install from the stable channel only. It was
+proven against a simulated router and the real intent stages of a Thalovant hub; the proof on a
+real hub, bridge and speaker is still to come ([AUDIT.md](AUDIT.md#not-proven)). The same code was
+reviewed as 0.1.0a1, which was never tagged or published.
 
 The skill no longer talks to speakers. It runs on a Thalovant hub that serves many homes and asks
 the home that spoke through the hub's home router. For direct control on the same network, keep

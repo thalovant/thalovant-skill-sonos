@@ -26,9 +26,9 @@ Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of 
 - It needs a Thalovant hub with the home router, and a Thalovant home bridge in the home with its
   Sonos connector switched on. Without both, the skill stays silent and leaves every sentence to
   the other skills.
-- Version 0.1.0a1 is a pre-release. It has been tested against a simulated router and a real
-  OpenVoiceOS core with the intent stages of a Thalovant hub, not yet against a real hub, bridge
-  and speaker.
+- Version 0.1.0 is the first release. It was proven against a simulated router and a real
+  OpenVoiceOS core with the intent stages of a Thalovant hub. The proof on a real hub, with a real
+  bridge and a real speaker, is still to come.
 - If the home also has Music Assistant linked and online, "pause the music", "next song in the
   kitchen" and "play the album Rumours in the kitchen" go to Music Assistant. Say "Sonos" to reach
   this skill: "pause the Sonos", "play the album Rumours on Sonos". A sentence about a room's
@@ -72,8 +72,8 @@ Every sentence and the request it becomes: [REFERENCE.md](REFERENCE.md#sentences
 
 ## Install
 
-No version is published yet: 0.1.0a1 exists in this repository only. Once one is released, a
-Thalovant hub gets **Sonos** from the marketplace, or by hand in the hub's skill environment:
+0.1.0 is the first release; it is published when the tag `v0.1.0` is made. A Thalovant hub gets
+**Sonos** from the marketplace, or by hand in the hub's skill environment:
 
 ```sh
 pip install --pre thalovant-skill-sonos

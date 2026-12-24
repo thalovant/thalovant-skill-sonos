@@ -117,6 +117,8 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # The three publications below each need `build` and nothing else: one that fails does not
+  # stop or fail the two others. Keep it so (test_a_failed_pypi_job_does_not_stop_the_other_publications).
   pypi:
     needs: build
     runs-on: ubuntu-latest

@@ -1,11 +1,14 @@
 # Audit
 
-Known issues, what is not proven, and what was measured. Written 2026-12-24 for version 0.1.0a1,
+Known issues, what is not proven, and what was measured. Written 2026-12-24 for version 0.1.0, the first release,
 from the test runs and measurements named in each section. A fixed issue is deleted from this
 file, not struck through.
 
 ## Not proven
 
+- **0.1.0 is a final version number, not a proof on a hub.** It is final because production hubs
+  install from the stable channel only. What it was proven against is a simulated router and the
+  real intent stages; everything in this section is still to be proven.
 - **No request has reached a real home.** Every test speaks to a simulated router
   ([`test/house.py`](test/house.py)). The bridge's side of the `sonos` connector, the real
   router's timing, and a real speaker were not part of any run here. The first thing to do with
@@ -378,6 +381,11 @@ All on one laptop, 2026-12-24, one pytest process at a time. No test was skipped
 | `thalovant-skillkit check --fleet-only` | the fleet's public sentence index | ok: no sentence here is another skill's. 2,443 notes (575 English, 616 French) that the fleet's classifier reads a sentence as another skill's; that classifier was trained without this skill and is not a stage of the hubs measured here |
 | `thalovant-skillkit check-artifacts`, `twine check --strict` | wheel and source archive | ok |
 | `python test/parsing.py` | the hub's versions | [the table above](#parsing) |
+
+The runs above were made on the code reviewed as 0.1.0a1. For 0.1.0 only the version number, the
+documents and one test of the release workflow changed: the whole suite was run again on Python
+3.12 with the current releases (2,535 passed), with `ruff check .`, `thalovant-skillkit check` and
+`check-artifacts` on the 0.1.0 wheel and source archive. The other rows were not repeated.
 
 The checks of the pull request on GitHub run the same suite on Python 3.11, 3.12 and 3.14.
 
