@@ -8,6 +8,9 @@
 | `release.yml` | a `v*` tag, or by hand for an existing tag | Builds, tests the installed wheel, publishes to PyPI and to the Thalovant marketplace. Never on a pull request or a branch push. |
 
 - A new run cancels an older run of the same pull request or branch. A release is never cancelled.
+- In `release.yml` the three publications (PyPI, the GitHub release, the marketplace) each wait for
+  the build and nothing else: one that fails does not stop or fail the two others. The run as a
+  whole is then shown as failed.
 - Pip and uv downloads are cached; dependencies are still resolved and installed on every run.
 - A change that touches only `README.md`, `REFERENCE.md`, `CHANGELOG.md` or `docs/*.md` skips the
   install and the tests inside `test.yml` and `intents.yml` (`.github/scripts/ci_scope.py`), so the

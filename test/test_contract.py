@@ -28,9 +28,31 @@ def test_the_identity_is_the_one_the_hub_expects() -> None:
     assert project["authors"] == [{"name": "Thalovant", "email": "support@thalovant.com"}]
     assert project["entry-points"]["opm.skill"] == {
         "thalovant-skill-sonos.thalovant": "thalovant_skill_sonos:SonosSkill"}
-    assert thalovant_skill_sonos.__version__ == "0.1.0a1"
+    assert thalovant_skill_sonos.__version__ == "0.1.0"
     assert json.loads((ROOT / "skill.json").read_text())["skill_id"] == "thalovant-skill-sonos.thalovant"
     assert (ROOT / "skill.json").read_text() == (PACKAGE / "skill.json").read_text()
+
+
+def test_a_failed_pypi_job_does_not_stop_the_other_publications() -> None:
+    """In the release workflow the marketplace and the GitHub release wait for the build only.
+
+    A job that `needs` another is skipped when that one fails. PyPI is one of three places the
+    wheel goes; the hubs install from the marketplace.
+    """
+    needs: dict[str, str] = {}
+    job, in_jobs = "", False
+    for line in (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith(" "):
+            in_jobs = line.strip() == "jobs:"
+        elif in_jobs and line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":"):
+            job = line.strip().rstrip(":")
+        elif in_jobs and job and line.startswith("    needs:"):
+            needs[job] = line.split(":", 1)[1].strip()
+        elif in_jobs and job and line.startswith("    if:"):
+            needs[job] = needs.get(job, "") + " if"
+    assert needs == {"pypi": "build", "github-release": "build", "marketplace": "build"}
 
 
 def test_the_only_runtime_dependency_is_the_kit() -> None:

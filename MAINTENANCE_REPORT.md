@@ -1,5 +1,40 @@
 # Maintenance report
 
+## 2026-12-24: version 0.1.0, the first release
+
+### What changed
+
+| Area | Change | Why |
+| --- | --- | --- |
+| Version | `0.1.0a1` became `0.1.0` in `thalovant_skill_sonos/version.py`; `test_the_identity_is_the_one_the_hub_expects` follows | Production hubs install from the stable channel. The release workflow publishes a pre-release to the alpha channel, where the hub this skill is meant for would not find it |
+| Docs | `README.md`, `CHANGELOG.md`, `QUICK_FACTS.md`, `AUDIT.md`, `SUGGESTIONS.md` say 0.1.0 is the first release and what it was proven against | The number changed; what is proven did not |
+| Release workflow | No job changed. A comment and `test_a_failed_pypi_job_does_not_stop_the_other_publications` record that `github-release` and `marketplace` need `build` only | A failure of the `pypi` job must not keep the wheel from the marketplace |
+
+No code of the skill changed. 0.1.0 is 0.1.0a1 with another number: proven against a simulated
+router and the real intent stages of a hub, not yet on a real hub, with a real bridge or a real
+speaker ([AUDIT.md](AUDIT.md#not-proven)). 0.1.0a1 was never tagged or published.
+
+### Verification
+
+The whole suite, 2,535 tests (one more than before: the release workflow's job order), passed on
+Python 3.12 with the current releases. `ruff check .` and `thalovant-skillkit check` passed; the
+wheel and the source archive build as `0.1.0` and pass `check-artifacts`. The runs on Python 3.11
+and 3.14 are the pull request's checks; the runs on a hub's package versions and on
+thalovant-skillkit 0.41.0 were not repeated for a change of number
+([AUDIT.md](AUDIT.md#what-was-run)).
+
+`release.yml` was read, not run: `pypi`, `github-release` and `marketplace` each have
+`needs: build` and no condition on another job. Not verified: anything on a real hub.
+
+### Transparency report
+
+- **AI model**: Claude Fable 5.2 (Anthropic), working as a coding agent.
+- **Actions taken**: changed the version and the documents named above, added one test and one
+  comment about the release workflow, ran the tests.
+- **Oversight**: asked for by the coordinating agent session after it reviewed and merged the
+  first pull request; this change is a pull request a person reviews. Nothing was tagged or
+  published by the agent.
+
 ## 2026-12-24: version 0.1.0a1, the fork becomes a Thalovant connector skill
 
 ### What changed

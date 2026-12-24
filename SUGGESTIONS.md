@@ -7,7 +7,7 @@ do, and what it would change. None is done.
 
 - **Problem.** Every test speaks to a simulated router (`test/house.py`). No request of this skill
   has reached a real home bridge or a speaker.
-- **Proposal.** Install the pre-release on one hub, link one home with a Sonos connector, and say
+- **Proposal.** Install the release on one hub, link one home with a Sonos connector, and say
   one sentence per row of [the table](REFERENCE.md#sentences-and-requests) to one speaker. Record
   what the bridge answered beside each row.
 - **Impact.** Finds what a simulated router cannot: a key the bridge names differently, a room the

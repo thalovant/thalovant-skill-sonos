@@ -4,7 +4,7 @@
 | --- | --- |
 | Distribution | `thalovant-skill-sonos` |
 | Module | `thalovant_skill_sonos` |
-| Version | `0.1.0a1` (`thalovant_skill_sonos/version.py`); not tagged, not published |
+| Version | `0.1.0` (`thalovant_skill_sonos/version.py`), the first release, on the stable channel; published by the tag `v0.1.0`. Proven against a simulated router and the real intent stages, not yet on a real hub |
 | Skill id | `thalovant-skill-sonos.thalovant` |
 | Entry point | group `opm.skill`: `thalovant-skill-sonos.thalovant = thalovant_skill_sonos:SonosSkill` |
 | Base class | `thalovant_skillkit.skill.ThalovantFallbackSkill` |
