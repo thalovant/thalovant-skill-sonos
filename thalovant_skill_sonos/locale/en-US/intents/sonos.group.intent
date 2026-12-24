@@ -1,0 +1,3 @@
+group {speaker} with {group_speaker}
+play {speaker} and {group_speaker} together
+add {group_speaker} to {speaker}

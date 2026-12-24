@@ -1,0 +1,4 @@
+reproduce o podcast {podcast} desde {service} en {speaker}
+reproduce o podcast {podcast} en {speaker}
+reproduce o podcast {podcast} desde {service} en sonos
+reproduce o podcast {podcast} en sonos

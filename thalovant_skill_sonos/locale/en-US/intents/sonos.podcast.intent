@@ -1,0 +1,8 @@
+play the podcast {podcast} (on | in) {speaker}
+play the podcast {podcast} from {service} (on | in) {speaker}
+play (the | ) {podcast} podcast (on | in) {speaker}
+play (the | ) {podcast} podcast from {service} (on | in) {speaker}
+play the podcast {podcast} on (the | ) sonos
+play the podcast {podcast} from {service} on (the | ) sonos
+play (the | ) {podcast} podcast on (the | ) sonos
+play (the | ) {podcast} podcast from {service} on (the | ) sonos

@@ -1,0 +1,16 @@
+joue la playlist {playlist} sur {speaker}
+mets la playlist {playlist} sur {speaker}
+lance la playlist {playlist} sur {speaker}
+joue ma playlist {playlist} sur {speaker}
+mets ma playlist {playlist} sur {speaker}
+lance ma playlist {playlist} sur {speaker}
+joue la liste de lecture {playlist} sur {speaker}
+mets la liste de lecture {playlist} sur {speaker}
+lance la liste de lecture {playlist} sur {speaker}
+joue ma liste de lecture {playlist} sur {speaker}
+mets ma liste de lecture {playlist} sur {speaker}
+lance ma liste de lecture {playlist} sur {speaker}
+joue la playlist {playlist} dans {speaker}
+joue ma playlist {playlist} dans {speaker}
+joue la liste de lecture {playlist} dans {speaker}
+joue ma liste de lecture {playlist} dans {speaker}

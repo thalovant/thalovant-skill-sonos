@@ -1,0 +1,11 @@
+riproduci l'album {album} da {service} (su | in) {speaker}
+riproduci l'album {album} di {artist} (su | in) {speaker}
+riproduci l'album {album} di {artist} da {service} (su | in) {speaker}
+riproduci l'album {album} su sonos
+riproduci l'album {album} in sonos
+riproduci l'album {album} da {service} su sonos
+riproduci l'album {album} da {service} in sonos
+riproduci l'album {album} di {artist} su sonos
+riproduci l'album {album} di {artist} in sonos
+riproduci l'album {album} di {artist} da {service} su sonos
+riproduci l'album {album} di {artist} da {service} in sonos

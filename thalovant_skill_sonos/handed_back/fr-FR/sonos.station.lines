@@ -1,0 +1,6 @@
+joue la station {station} sur {speaker}
+mets la station {station} sur {speaker}
+joue la radio {station} sur {speaker}
+mets la radio {station} sur {speaker}
+joue la station {station} dans {speaker}
+joue la radio {station} dans {speaker}

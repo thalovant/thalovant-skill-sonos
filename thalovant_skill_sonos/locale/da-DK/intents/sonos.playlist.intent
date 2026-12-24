@@ -1,0 +1,4 @@
+afspil spillelisten {playlist} fra {service} på {speaker}
+afspil spillelisten {playlist} på {speaker}
+afspil spillelisten {playlist} fra {service} på sonos
+afspil spillelisten {playlist} på sonos

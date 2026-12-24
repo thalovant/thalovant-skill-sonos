@@ -1,0 +1,4 @@
+reproduce la lista {playlist} desde {service} en {speaker}
+reproduce la lista {playlist} en {speaker}
+reproduce la lista {playlist} desde {service} en sonos
+reproduce la lista {playlist} en sonos

@@ -1,0 +1,52 @@
+(riproduci | avvia) (il brano | la canzone) {track} (su | in) {speaker}
+(riproduci | avvia) (il brano | la canzone) {track} (di | degli) {artist} (su | in) {speaker}
+(riproduci | avvia) (il brano | la canzone) {track} da {service} (su | in) {speaker}
+(riproduci | avvia) (il brano | la canzone) {track} (di | degli) {artist} da {service} (su | in) {speaker}
+riproduci il brano {track} su sonos
+avvia il brano {track} su sonos
+riproduci la canzone {track} su sonos
+avvia la canzone {track} su sonos
+riproduci il brano {track} in sonos
+avvia il brano {track} in sonos
+riproduci la canzone {track} in sonos
+avvia la canzone {track} in sonos
+riproduci il brano {track} di {artist} su sonos
+avvia il brano {track} di {artist} su sonos
+riproduci la canzone {track} di {artist} su sonos
+avvia la canzone {track} di {artist} su sonos
+riproduci il brano {track} degli {artist} su sonos
+avvia il brano {track} degli {artist} su sonos
+riproduci la canzone {track} degli {artist} su sonos
+avvia la canzone {track} degli {artist} su sonos
+riproduci il brano {track} di {artist} in sonos
+avvia il brano {track} di {artist} in sonos
+riproduci la canzone {track} di {artist} in sonos
+avvia la canzone {track} di {artist} in sonos
+riproduci il brano {track} degli {artist} in sonos
+avvia il brano {track} degli {artist} in sonos
+riproduci la canzone {track} degli {artist} in sonos
+avvia la canzone {track} degli {artist} in sonos
+riproduci il brano {track} da {service} su sonos
+avvia il brano {track} da {service} su sonos
+riproduci la canzone {track} da {service} su sonos
+avvia la canzone {track} da {service} su sonos
+riproduci il brano {track} da {service} in sonos
+avvia il brano {track} da {service} in sonos
+riproduci la canzone {track} da {service} in sonos
+avvia la canzone {track} da {service} in sonos
+riproduci il brano {track} di {artist} da {service} su sonos
+avvia il brano {track} di {artist} da {service} su sonos
+riproduci la canzone {track} di {artist} da {service} su sonos
+avvia la canzone {track} di {artist} da {service} su sonos
+riproduci il brano {track} degli {artist} da {service} su sonos
+avvia il brano {track} degli {artist} da {service} su sonos
+riproduci la canzone {track} degli {artist} da {service} su sonos
+avvia la canzone {track} degli {artist} da {service} su sonos
+riproduci il brano {track} di {artist} da {service} in sonos
+avvia il brano {track} di {artist} da {service} in sonos
+riproduci la canzone {track} di {artist} da {service} in sonos
+avvia la canzone {track} di {artist} da {service} in sonos
+riproduci il brano {track} degli {artist} da {service} in sonos
+avvia il brano {track} degli {artist} da {service} in sonos
+riproduci la canzone {track} degli {artist} da {service} in sonos
+avvia la canzone {track} degli {artist} da {service} in sonos

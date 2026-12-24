@@ -1,0 +1,17 @@
+augmente le volume sur {speaker}
+monte le volume sur {speaker}
+augmente le son sur {speaker}
+monte le son sur {speaker}
+augmente le volume dans {speaker}
+monte le volume dans {speaker}
+augmente le son dans {speaker}
+monte le son dans {speaker}
+augmente le volume de {speaker}
+augmente le son de {speaker}
+augmente le volume du {speaker}
+monte le volume du {speaker}
+augmente le son du {speaker}
+monte le son du {speaker}
+(augmente | monte) le (volume | son) (du | des) sonos
+monte (le | les) sonos
+(augmente | monte) le (volume | son) sur (le | ) sonos

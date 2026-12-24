@@ -1,0 +1,13 @@
+play the station {station} on {speaker}
+play station {station} on {speaker}
+play the radio {station} on {speaker}
+play radio {station} on {speaker}
+play the station {station} in {speaker}
+play station {station} in {speaker}
+play the radio station {station} in {speaker}
+play radio station {station} in {speaker}
+play the radio {station} in {speaker}
+play radio {station} in {speaker}
+play (the | ) (station | radio station | radio) {station} from {service} (on | in) {speaker}
+play (the | ) (station | radio station | radio) {station} on (the | ) sonos
+play (the | ) (station | radio station | radio) {station} from {service} on (the | ) sonos

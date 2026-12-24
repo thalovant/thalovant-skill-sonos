@@ -1,0 +1,8 @@
+play (the | ) (track | song) {track} (on | in) {speaker}
+play (the | ) (track | song) {track} by {artist} (on | in) {speaker}
+play (the | ) (track | song) {track} from {service} (on | in) {speaker}
+play (the | ) (track | song) {track} by {artist} from {service} (on | in) {speaker}
+play (the | ) (track | song) {track} on (the | ) sonos
+play (the | ) (track | song) {track} by {artist} on (the | ) sonos
+play (the | ) (track | song) {track} from {service} on (the | ) sonos
+play (the | ) (track | song) {track} by {artist} from {service} on (the | ) sonos

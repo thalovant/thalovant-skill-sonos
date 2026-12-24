@@ -1,0 +1,8 @@
+play (music | songs | something) by {artist} (on | in) {speaker}
+play (music | songs | something) by {artist} from {service} (on | in) {speaker}
+play the artist {artist} (on | in) {speaker}
+play the artist {artist} from {service} (on | in) {speaker}
+play (music | songs | something) by {artist} on (the | ) sonos
+play (music | songs | something) by {artist} from {service} on (the | ) sonos
+play the artist {artist} on (the | ) sonos
+play the artist {artist} from {service} on (the | ) sonos

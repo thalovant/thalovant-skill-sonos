@@ -1,0 +1,4 @@
+group all (the | ) (sonos | ) (speakers | rooms) (with | from) {speaker}
+play everywhere from {speaker}
+group all (the | my | ) sonos (speakers | rooms)
+play (the | ) sonos everywhere

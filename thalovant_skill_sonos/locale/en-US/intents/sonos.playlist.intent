@@ -1,0 +1,8 @@
+play (the | my | a) (playlist | play list) {playlist} (on | in) {speaker}
+play (the | my | a) (playlist | play list) {playlist} from {service} (on | in) {speaker}
+play (the | my | a | ) {playlist} (playlist | play list) (on | in) {speaker}
+play (the | my | a | ) {playlist} (playlist | play list) from {service} (on | in) {speaker}
+play (the | my | a) (playlist | play list) {playlist} on (the | ) sonos
+play (the | my | a) (playlist | play list) {playlist} from {service} on (the | ) sonos
+play (the | my | a | ) {playlist} (playlist | play list) on (the | ) sonos
+play (the | my | a | ) {playlist} (playlist | play list) from {service} on (the | ) sonos

@@ -1,0 +1,5 @@
+mets la station {station} dans {speaker}
+mets la radio {station} dans {speaker}
+(joue | mets) (la station | la radio) {station} depuis {service} (sur | dans) {speaker}
+(joue | mets) (la station | la radio) {station} sur (le | ) sonos
+(joue | mets) (la station | la radio) {station} depuis {service} sur (le | ) sonos

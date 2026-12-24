@@ -1,0 +1,4 @@
+(règle | mets) le (volume | son) à {volume} (pour cent | ) (sur | dans) {speaker}
+(règle | mets) le (volume | son) (de | du) {speaker} à {volume} (pour cent | )
+(règle | mets) le (volume | son) (du | des) sonos à {volume} (pour cent | )
+(règle | mets) le (volume | son) à {volume} (pour cent | ) sur (le | ) sonos

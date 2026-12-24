@@ -1,0 +1,4 @@
+reproduce la canción {track} de {artist} desde {service} en {speaker}
+reproduce la canción {track} en {speaker}
+reproduce la canción {track} de {artist} desde {service} en sonos
+reproduce la canción {track} en sonos

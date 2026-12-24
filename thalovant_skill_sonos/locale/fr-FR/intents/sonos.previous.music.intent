@@ -1,0 +1,17 @@
+musique précédente
+piste précédente
+(musique | chanson | piste) précédente (sur | dans) {speaker}
+joue la musique précédente
+mets la musique précédente
+reviens à la musique précédente
+joue la chanson précédente
+mets la chanson précédente
+joue la piste précédente
+mets la piste précédente
+reviens à la piste précédente
+(joue | mets | reviens à) la (musique | chanson | piste) précédente (sur | dans) {speaker}
+reviens au titre précédent
+reviens (au titre | au morceau) précédent (sur | dans) {speaker}
+(musique | chanson | piste) précédente sur (le | ) sonos
+(joue | mets | reviens à) la (musique | chanson | piste) précédente sur (le | ) sonos
+reviens (au titre | au morceau) précédent sur (le | ) sonos
