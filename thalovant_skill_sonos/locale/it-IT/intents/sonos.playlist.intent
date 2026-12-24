@@ -1,0 +1,25 @@
+fai partire la playlist {playlist} (su | in) {speaker}
+fai partire da {service} la playlist {playlist} (su | in) {speaker}
+fai partire la playlist {playlist} da {service} (su | in) {speaker}
+riproduci playlist {playlist} su {speaker}
+riproduci playlist {playlist} in {speaker}
+riproduci da {service} [la] playlist {playlist} (su | in) {speaker}
+riproduci [la] playlist {playlist} da {service} (su | in) {speaker}
+fai partire la playlist {playlist} su sonos
+fai partire la playlist {playlist} in sonos
+fai partire da {service} la playlist {playlist} su sonos
+fai partire da {service} la playlist {playlist} in sonos
+fai partire la playlist {playlist} da {service} su sonos
+fai partire la playlist {playlist} da {service} in sonos
+riproduci la playlist {playlist} su sonos
+riproduci playlist {playlist} su sonos
+riproduci la playlist {playlist} in sonos
+riproduci playlist {playlist} in sonos
+riproduci da {service} la playlist {playlist} su sonos
+riproduci da {service} playlist {playlist} su sonos
+riproduci da {service} la playlist {playlist} in sonos
+riproduci da {service} playlist {playlist} in sonos
+riproduci la playlist {playlist} da {service} su sonos
+riproduci playlist {playlist} da {service} su sonos
+riproduci la playlist {playlist} da {service} in sonos
+riproduci playlist {playlist} da {service} in sonos

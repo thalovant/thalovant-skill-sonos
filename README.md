@@ -1,236 +1,126 @@
-# Sonos Controller for OpenVoiceOS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/thalovant/.github/main/profile/assets/thalovant-logo-dark.png">
+    <img src="https://raw.githubusercontent.com/thalovant/.github/main/profile/assets/thalovant-logo-light.png" alt="Thalovant" width="240">
+  </picture>
+</p>
 
-Control Sonos rooms and search the music services configured for your Sonos
-household.
+# Sonos
 
-> This community skill is not commissioned or supported by Sonos, Inc. Sonos
-> is a registered trademark of Sonos, Inc.
+[![Test](https://github.com/thalovant/thalovant-skill-sonos/actions/workflows/test.yml/badge.svg)](https://github.com/thalovant/thalovant-skill-sonos/actions/workflows/test.yml)
 
-## Features
+Control your home's Sonos speakers by voice from any Thalovant device.
 
-- Discovers Sonos rooms on the local network and respects group coordinators.
-- Plays tracks, albums, artists, playlists, podcasts, and radio stations.
-- Controls play, pause, stop, next, previous, shuffle, repeat, exact or relative
-  volume, and mute.
-- Groups two rooms, groups the whole household, and isolates a room again.
-- Selects the TV source and controls Night Mode and Speech Enhancement on
-  compatible Sonos home-theater products.
-- Reports the current track, artist, and speaker information.
-- Optionally ducks active Sonos playback while OVOS is listening.
-- Discovers music-service names, subscription state, authentication type, and
-  search categories from the Sonos household at runtime.
+> **This skill does not talk to speakers.** It runs on a Thalovant hub, which is shared by many
+> homes and is not on any of their networks. It sends each request through the hub's home router
+> to the Thalovant home bridge of the home that spoke, and the bridge controls the speakers.
+>
+> **To control Sonos speakers directly from an OpenVoiceOS device on the same network, use the
+> original skill: [smartgic/skill-sonos-controller](https://github.com/smartgic/skill-sonos-controller).**
+> This repository is a fork of it for Thalovant hubs and no longer contains that code.
 
-## Music services
+Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of Sonos, Inc.
 
-The skill does not maintain a hard-coded provider allow-list. It supports the
-local Music Library and every SMAPI music service advertised by the Sonos
-system, including common providers such as Amazon Music, Apple Music, Deezer,
-Napster, Plex, Qobuz, SoundCloud, Spotify, TIDAL, TuneIn, and YouTube Music.
+## Before you install
 
-A provider can only handle a request when it exposes the corresponding Sonos
-search category. For example, a service that exposes tracks but not playlists
-can play track requests but cannot search for an arbitrary playlist. Podcast
-requests also recognize the `shows` category used by services such as TuneIn.
-Provider-specific names such as `Books`, `Authors`, `Users`, `MixStations`, and
-`Radios` are normalized to their closest generic voice category.
+- It needs a Thalovant hub with the home router, and a Thalovant home bridge in the home with its
+  Sonos connector switched on. Without both, the skill stays silent and leaves every sentence to
+  the other skills.
+- Version 0.1.0a1 is a pre-release. It has been tested against a simulated router and a real
+  OpenVoiceOS core with the intent stages of a Thalovant hub, not yet against a real hub, bridge
+  and speaker.
+- If the home also has Music Assistant linked and online, "pause the music", "next song in the
+  kitchen" and "play the album Rumours in the kitchen" go to Music Assistant. Say "Sonos" to reach
+  this skill: "pause the Sonos", "play the album Rumours on Sonos". A sentence about a room's
+  volume, pause or grouping ("pause the music in the kitchen", "mute the kitchen speaker") stays
+  with this skill.
+- Some sentences cannot be settled by their words. "Play the song Stand by Me in the kitchen" is
+  asked as the song "Stand" by "Me" first, and as "Stand by Me" when the home has no such song.
+- The short forms "pause the kitchen" and "shuffle on in the kitchen" are not understood. Say
+  "pause the music in the kitchen", "turn on shuffle in the kitchen".
+- "Volume up" and "mute" alone change the device you are talking to, not a Sonos speaker. Name a
+  room or say "Sonos": "turn up the volume in the kitchen", "turn down the Sonos".
+- English and French are complete. In the 14 other languages the sentences you say are the
+  original skill's, and part of what the skill answers is still in English
+  ([which lines](REFERENCE.md#languages)).
+- There is nothing to configure on the hub. The default music service, the volume limit and the
+  room a device stands in are settings of the home bridge.
 
-If current Sonos firmware rejects a live or on-demand SMAPI stream from the
-queue, the skill resolves the provider's playable URI and follows a bounded,
-single-entry M3U redirect instead; unrelated UPnP failures are not masked.
+## Say it
 
-Link paid services to the same Sonos household in the Sonos app before using
-them. The skill first attempts the household service, because providers such as
-Deezer can work through Sonos without a separate local token, and only asks for
-DeviceLink or AppLink authentication after a real SMAPI authentication failure.
-For AppLink providers such as Spotify, being connected in the Sonos app does
-not give a local SoCo client access to the app's private credential. Complete
-the skill's one-time authentication flow as well; this adds a separate token for
-the same Sonos household and does not disconnect or replace the account in the
-Sonos app.
-Anonymous services need no additional login. Legacy UserId authentication
-cannot be completed by SoCo and the skill reports that limitation instead of
-failing playback silently.
+| You say | What happens |
+| --- | --- |
+| "Play the album Rumours in the kitchen" | The album starts in the kitchen. |
+| "Play music by Beyoncé from Spotify in the living room" | That artist, from that service. |
+| "Play the playlist Discover Weekly in the office" | |
+| "Play the station FIP in the kitchen" | A radio station. |
+| "Pause the music in the kitchen" · "Stop the Sonos" · "Next song in the kitchen" | |
+| "Turn up the volume in the kitchen" · "Set the volume to 30 in the kitchen" | |
+| "Mute the kitchen speaker" | |
+| "Group the kitchen with the bedroom" · "Play everywhere from the kitchen" | The second room joins the first. |
+| "Remove the bedroom from the group" | |
+| "Switch the living room to TV" · "Turn on night mode in the living room" | Soundbars only. |
+| "Turn on speech enhancement in the living room" | Soundbars only. |
+| "What is playing in the kitchen?" · "Which artist is playing?" | |
+| "List my Sonos speakers" · "List my music services" | |
 
-## Examples
+In French: « Joue l'album Rumours dans la cuisine », « Mets la musique en pause dans le séjour »,
+« Monte le son de la cuisine », « Groupe la cuisine avec le séjour », « Active le mode nuit dans
+le séjour », « Qu'est-ce qui joue dans la cuisine ? ».
 
-- “Play song I Gotta Feeling on living room”
-- “Play song I Gotta Feeling by Black Eyed Peas from Spotify on living room”
-- “Play soundtrack playlist from Apple Music in dining room”
-- “Play Back to Front album by Lionel Richie from TIDAL in dining room”
-- “Play The Daily podcast from TuneIn in office”
-- “Play music by Michael Jackson from Spotify in office”
-- “Play station CBC Radio One from TuneIn in office”
-- “Discover Sonos devices”
-- “What are my music services?”
-- “What is playing on living room?”
-- “Volume up on living room”
-- “Set the volume to 12 percent on office”
-- “Mute office”
-- “Group office with kitchen”
-- “Play everywhere from living room”
-- “Pause music”
-- “Enable shuffle mode on living room”
-- “Enable Night Mode on living room”
-- “Turn on Speech Enhancement on living room”
-- “Authenticate Spotify with Sonos”
+Every sentence and the request it becomes: [REFERENCE.md](REFERENCE.md#sentences-and-requests).
 
-## Alexa and Sonos Voice Control parity
+## Install
 
-The official Alexa integration documents music requests, room targeting, basic
-transport, volume, TV-source control, Night Mode, and Speech Enhancement. This
-skill covers that Sonos-control surface except HDMI-CEC television power, which
-is not exposed by SoCo's local UPnP API.
+No version is published yet: 0.1.0a1 exists in this repository only. Once one is released, a
+Thalovant hub gets **Sonos** from the marketplace, or by hand in the hub's skill environment:
 
-It also goes beyond Alexa-on-Sonos with indexed Music Library/NAS playback,
-artist and station searches, exact volume, mute, shuffle/repeat, current-track
-details, and voice grouping/ungrouping. Sonos explicitly lists Music Library
-playback as unavailable in Alexa, while grouping is documented as a Sonos Voice
-Control feature.
-
-- [Alexa control documented by Sonos](https://support.sonos.com/en-us/article/control-sonos-with-amazon-alexa)
-- [Sonos Voice Control grouping](https://www.sonos.com/en-us/guides/sonosvoicecontrol)
-
-## Installation
-
-Install the skill in the same Python environment as OVOS:
-
-```bash
-pip install git+https://github.com/smartgic/skill-sonos-controller
+```sh
+pip install --pre thalovant-skill-sonos
 ```
 
-Sonos discovery uses local multicast traffic. The OVOS host and Sonos players
-must be reachable on the same LAN, and client isolation must be disabled. The
-provided container uses host networking for this reason:
-
-```bash
-cd docker
-docker compose up -d
-```
-
-## Configuration
-
-OVOS stores settings under the skill ID
-`skill-sonos-controller.smartgic`. Available options are:
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `default_source` | `Music Library` | Service used when an utterance does not name one. The name is case-insensitive. |
-| `link_code` | empty | Temporary code used to finish DeviceLink or AppLink authentication. |
-| `duck` | `false` | Reduce active Sonos volume while OVOS listens. |
-| `playing_confirmation` | `false` | Speak a confirmation after playback starts. |
-| `searching_confirmation` | `true` | Announce before searching a service. |
-| `url_shortener` | `https://sonos.smartgic.io` | Broker used to make a long provider registration URL speakable. |
-
-### Authenticate a service
-
-1. Say “Authenticate Spotify with Sonos,” replacing Spotify with the service
-   you want to use.
-2. Visit the spoken `sonos.smartgic.io/CODE` URL and complete the provider's
-   login flow.
-3. Put `CODE` in the skill's `link_code` setting.
-4. Say “Finish Sonos authentication.” The temporary broker record is deleted
-   after the token is stored successfully.
-
-SoCo stores tokens in its user configuration directory, normally
-`~/.config/SoCo/token_store.json`. Persist that directory when the skill runs
-in a container.
-
-## Development
-
-The supported runtime matrix is Python 3.11, 3.12, 3.13, and 3.14. The SoCo
-constraint accepts 0.33.2 and later 0.33 patch releases. CI also runs against the current OVOS
-alpha constraint set so newer workshop and bus APIs cannot regress silently.
-
-The integration is separated from the OVOS voice layer and can be tested
-without Sonos hardware:
-
-```bash
-python -m venv .venv
-.venv/bin/pip install -e '.[test]'
-.venv/bin/ruff check .
-.venv/bin/ruff format --check .
-.venv/bin/pytest --cov=skill_sonos_controller --cov-report=term-missing --cov-fail-under=80
-.venv/bin/python scripts/generate_locales.py
-rm -rf build dist skill_sonos_controller.egg-info
-.venv/bin/python -m build
-.venv/bin/python scripts/verify_distribution.py
-```
-
-Intent routing is also tested end to end with OVOScope. This boots the real
-MiniCroft skill loader for 1,281 cases. Every one of the 1,078 non-empty intent
-template lines across all 16 locales is routed through Padacioso and executes
-its handler. All 97 English template lines are also run through Padatious and
-trainable model2vec, alongside model2vec free-form entity hydration, default and
-runtime-advertised providers, all common OVOS audio-service bus controls, and
-the distinct volume-step semantics. The frozen model2vec classifier cannot
-learn newly registered skill labels, so the suite deliberately uses its
-prototype pipeline. A deterministic controller is installed before skill
-construction, so the suite never discovers or changes speakers on the local
-network:
-
-```bash
-.venv/bin/pip install --pre -e '.[test,end2end]'
-.venv/bin/pytest test/end2end -v
-```
-
-Pull requests also run the official reusable OVOScope workflow with bus-message
-coverage enabled and the official `ovos-localize` validation workflow. Locale
-resources can be regenerated and schema-checked with:
-
-```bash
-python scripts/generate_locales.py
-ovos-localize-cli --repo . --report-format text
-```
-
-`pyproject.toml` is the dependency source of truth; `requirements.txt` remains
-as an OPM compatibility input and is checked for exact agreement. The
-distribution verifier rejects stale or missing package files in either the
-wheel or source archive, including files left behind by an earlier build.
-
-There is also an opt-in hardware test. It refuses to run unless the selected
-speaker is stopped, ungrouped, and has an empty queue. Playback is capped at
-volume 5 and the original volume, mute state, transport state, media URI,
-metadata, and empty queue are restored. `SONOS_LIVE_CASES` can provide a JSON
-matrix of services, categories, queries, and optional artists. Supplying a
-second stopped room also exercises reversible grouping:
-
-```bash
-SONOS_LIVE_TEST=1 \
-SONOS_LIVE_SPEAKER=Office \
-SONOS_LIVE_GROUP_MEMBER=Library \
-SONOS_LIVE_VOLUME=2 \
-SONOS_LIVE_CASES='[{"service":"Music Library","category":"tracks","query":"Imagine"}]' \
-.venv/bin/pytest -q test/live
-```
-
-Live validation of each paid provider still requires an account for that
-provider. Unit tests cover the shared SMAPI search and authentication contract,
-including dynamically advertised names and provider-specific categories.
-Direct search and authentication also inherit
-[SoCo's upstream provider limitations](https://pypi.org/project/soco/0.33.2/);
-its current release still describes music-service support as unstable.
+From a checkout: `pip install --pre .`
 
 ## Languages
 
-- Basque (`eu-ES`)
-- Catalan (`ca-ES`)
-- Danish (`da-DK`)
-- Dutch, Belgium (`nl-BE`)
-- Dutch, Netherlands (`nl-NL`)
-- English (`en-US`)
-- French (`fr-FR`)
-- Galician (`gl-ES`)
-- German (`de-DE`)
-- Italian (`it-IT`)
-- Persian (`fa-IR`)
-- Polish (`pl-PL`)
-- Portuguese, Brazil (`pt-BR`)
-- Portuguese, Portugal (`pt-PT`)
-- Spanish (`es-ES`)
-- Ukrainian (`uk-UA`)
+English and French, complete. Catalan, Danish, German, Spanish, Basque, Persian, Galician,
+Italian, Dutch (Belgium and Netherlands), Polish, Portuguese (Brazil and Portugal) and Ukrainian,
+with the limits above. The list is `thalovant_skill_sonos/locale/supported.json`.
 
-## Credits
+## How it works
 
-- [Smart'Gic](https://smartgic.io/)
-- [SoCo](https://github.com/SoCo/SoCo)
-- [@rbcolom](https://github.com/rbcolom) — Italian translation
+1. A Thalovant device hears the sentence and the hub's OpenVoiceOS pipeline gives it to this skill.
+2. The skill checks the home router's stamp on the message: does the home that spoke have a Sonos
+   link, and is it online? With no link the sentence is handed back to the other skills.
+3. The skill turns the sentence into one request of the `sonos` connector (`play_media`,
+   `playback`, `volume`, `join`, `home_theater`, ...) and sends it to the router.
+4. The router sends it to that home's bridge and brings the answer back: a key such as
+   `music_playing_by` and the words to fill in. The skill says it in the person's language.
+
+The hub keeps nothing about a home between two requests. [REFERENCE.md](REFERENCE.md) has the
+details, [FAQ.md](FAQ.md) the common questions, [AUDIT.md](AUDIT.md) the known limits.
+
+## Develop
+
+Python 3.11 or newer, in a virtual environment outside the checkout.
+
+```sh
+uv venv ../.venv-skill-sonos
+uv pip install --python ../.venv-skill-sonos/bin/python --prerelease=allow -e ".[test]" pytest-timeout
+../.venv-skill-sonos/bin/python -m pytest -q --timeout=400
+../.venv-skill-sonos/bin/thalovant-skillkit check
+```
+
+The suite needs no speaker. Two things use the network: `thalovant-skillkit check` downloads the
+fleet's sentence index to compare this skill's sentences with the other skills', and
+`test/test_parsing.py` downloads the sentence encoder of the hubs' prototype stage once (7 MB,
+from Hugging Face); without it the tests of that stage are skipped and the others run.
+
+`python test/parsing.py` prints how many English and French sentences each intent stage reads
+right ([the counts](AUDIT.md#parsing)).
+
+## Credits and licence
+
+A fork of [smartgic/skill-sonos-controller](https://github.com/smartgic/skill-sonos-controller),
+whose intent sentences and translations this skill reuses. BSD 3-Clause, as the original:
+[LICENSE](LICENSE).

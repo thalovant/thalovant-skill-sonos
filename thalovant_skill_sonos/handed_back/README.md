@@ -1,0 +1,22 @@
+# Sentences this skill reads but does not publish
+
+On a shared hub one sentence has one owner. "Next song", or "joue l'album {album} sur {speaker}",
+is published word for word by another skill of the fleet, so it cannot also be an intent line of
+this one (`thalovant-skillkit check` refuses a duplicate).
+
+The other skill hands such a sentence back when the household that spoke has none of its links.
+The pipeline then offers it to the next skill: a stage whose nearest example is one of this
+skill's lines gives it to this skill, and otherwise this skill's fallback claims it
+(`SonosSkill.can_answer`). Either way the sentence still has to be read: which intent it is, which
+album, which room. The files here hold those sentences, one
+folder per locale and one file per intent (`<intent name>.lines`, same syntax as an intent file).
+`thalovant_skill_sonos/lines.py` reads them next to the published lines. They are never registered
+as intents and never train a classifier.
+
+A few short forms with a room are here too ("next in {speaker}", "pause dans {speaker}"). Nothing
+names them a duplicate; they are kept away from the stages because a line that short, published,
+scores close to other skills' sentences ("next on the list"). Unpublished, this skill reads them
+only after every published intent of the hub has had the sentence.
+
+Any other sentence is here because the fleet check named it a duplicate when the locale tree was built. If
+the other skill drops the sentence, it can move back to `locale/<locale>/intents/`.

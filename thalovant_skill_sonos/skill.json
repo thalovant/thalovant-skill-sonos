@@ -1,0 +1,17 @@
+{
+  "skill_id": "thalovant-skill-sonos.thalovant",
+  "source": "https://github.com/thalovant/thalovant-skill-sonos",
+  "name": "Thalovant Sonos",
+  "description": "Control your home's Sonos speakers by voice from any Thalovant device: play albums, artists, playlists, podcasts, stations and tracks in a room, pause and skip, volume, grouping, TV input, night sound and speech enhancement, and what is playing.",
+  "examples": [
+    "Play the album Rumours in the kitchen.",
+    "Pause the Sonos.",
+    "Turn up the volume in the living room.",
+    "Group the kitchen with the living room.",
+    "Turn on night mode on the living room.",
+    "What is playing in the kitchen?",
+    "List my Sonos speakers."
+  ],
+  "tags": ["sonos", "music", "speakers", "multiroom", "media"],
+  "license": "BSD-3-Clause"
+}

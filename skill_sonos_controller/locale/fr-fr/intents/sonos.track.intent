@@ -1,4 +1,0 @@
-joue (le titre | la chanson) {track} sur {speaker}
-joue (le titre | la chanson) {track} (de | par) {artist} sur {speaker}
-joue (le titre | la chanson) {track} depuis {service} sur {speaker}
-joue (le titre | la chanson) {track} (de | par) {artist} depuis {service} sur {speaker}

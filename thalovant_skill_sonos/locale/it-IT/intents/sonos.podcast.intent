@@ -1,0 +1,24 @@
+fai partire il podcast {podcast} (su | in) {speaker}
+fai partire da {service} il podcast {podcast} (su | in) {speaker}
+fai partire il podcast {podcast} da {service} (su | in) {speaker}
+riproduci [il] podcast {podcast} (su | in) {speaker}
+riproduci da {service} [il] podcast {podcast} (su | in) {speaker}
+riproduci [il] podcast {podcast} da {service} (su | in) {speaker}
+fai partire il podcast {podcast} su sonos
+fai partire il podcast {podcast} in sonos
+fai partire da {service} il podcast {podcast} su sonos
+fai partire da {service} il podcast {podcast} in sonos
+fai partire il podcast {podcast} da {service} su sonos
+fai partire il podcast {podcast} da {service} in sonos
+riproduci il podcast {podcast} su sonos
+riproduci podcast {podcast} su sonos
+riproduci il podcast {podcast} in sonos
+riproduci podcast {podcast} in sonos
+riproduci da {service} il podcast {podcast} su sonos
+riproduci da {service} podcast {podcast} su sonos
+riproduci da {service} il podcast {podcast} in sonos
+riproduci da {service} podcast {podcast} in sonos
+riproduci il podcast {podcast} da {service} su sonos
+riproduci podcast {podcast} da {service} su sonos
+riproduci il podcast {podcast} da {service} in sonos
+riproduci podcast {podcast} da {service} in sonos

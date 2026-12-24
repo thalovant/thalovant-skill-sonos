@@ -1,0 +1,17 @@
+diminue le volume sur {speaker}
+baisse le volume sur {speaker}
+diminue le son sur {speaker}
+baisse le son sur {speaker}
+diminue le volume dans {speaker}
+baisse le volume dans {speaker}
+diminue le son dans {speaker}
+baisse le son dans {speaker}
+diminue le volume de {speaker}
+diminue le son de {speaker}
+diminue le volume du {speaker}
+baisse le volume du {speaker}
+diminue le son du {speaker}
+baisse le son du {speaker}
+(diminue | baisse) le (volume | son) (du | des) sonos
+baisse (le | les) sonos
+(diminue | baisse) le (volume | son) sur (le | ) sonos

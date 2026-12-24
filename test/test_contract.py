@@ -1,0 +1,78 @@
+"""The locale tree, entry point and package data, checked the way every Thalovant skill checks
+them (`thalovant-skillkit check`), plus what this repository promises about itself."""
+from __future__ import annotations
+
+import ast
+import json
+import tomllib
+from pathlib import Path
+
+from thalovant_skillkit.checks import check_all
+
+import thalovant_skill_sonos
+from thalovant_skill_sonos import INTENTS
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "thalovant_skill_sonos"
+
+
+def test_the_skill_keeps_its_contracts() -> None:
+    problems = check_all(ROOT)
+    assert not problems, "\n".join(problems)
+
+
+def test_the_identity_is_the_one_the_hub_expects() -> None:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["name"] == "thalovant-skill-sonos"
+    assert project["license"] == "BSD-3-Clause"
+    assert project["authors"] == [{"name": "Thalovant", "email": "support@thalovant.com"}]
+    assert project["entry-points"]["opm.skill"] == {
+        "thalovant-skill-sonos.thalovant": "thalovant_skill_sonos:SonosSkill"}
+    assert thalovant_skill_sonos.__version__ == "0.1.0a1"
+    assert json.loads((ROOT / "skill.json").read_text())["skill_id"] == "thalovant-skill-sonos.thalovant"
+    assert (ROOT / "skill.json").read_text() == (PACKAGE / "skill.json").read_text()
+
+
+def test_the_only_runtime_dependency_is_the_kit() -> None:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert [need.split(">")[0] for need in project["dependencies"]] == ["thalovant-skillkit"]
+
+
+def test_no_module_reaches_a_speaker_or_a_network() -> None:
+    """No Sonos library, no socket, no HTTP client: the hub never talks to a home network."""
+    refused = {"soco", "socket", "requests", "urllib", "http", "httpx", "aiohttp", "websocket",
+               "websockets", "ssl", "subprocess"}
+    for path in PACKAGE.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                assert node.level == 0, f"{path.name}: relative import"
+                names = [node.module or ""]
+            for name in names:
+                assert name.split(".")[0] not in refused, f"{path.name} imports {name}"
+
+
+def test_no_household_setting_is_declared() -> None:
+    """A hub serves many households: a skill setting would be one value for all of them."""
+    assert not list(ROOT.rglob("settingsmeta.*"))
+    source = (PACKAGE / "__init__.py").read_text(encoding="utf-8")
+    assert "self.settings" not in source
+
+
+def test_every_intent_file_exists_in_every_locale_and_nothing_else_does() -> None:
+    locales = json.loads((PACKAGE / "locale" / "supported.json").read_text())["locales"]
+    assert len(locales) == 16
+    for locale in locales:
+        found = {path.name for path in (PACKAGE / "locale" / locale / "intents").glob("*.intent")}
+        assert found == set(INTENTS), locale
+
+
+def test_every_public_function_has_a_docstring_and_types() -> None:
+    for path in PACKAGE.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                assert ast.get_docstring(node), f"{path.name}:{node.lineno} {node.name}"
+            if isinstance(node, ast.FunctionDef) and node.name != "<lambda>":
+                assert node.returns is not None, f"{path.name}:{node.lineno} {node.name}"

@@ -1,0 +1,30 @@
+riproduci la stazione {station} da {service} su {speaker}
+avvia la stazione {station} da {service} su {speaker}
+riproduci la radio {station} da {service} su {speaker}
+avvia la radio {station} da {service} su {speaker}
+riproduci la stazione {station} su {speaker}
+avvia la stazione {station} su {speaker}
+avvia la radio {station} su {speaker}
+riproduci la stazione {station} da {service} in {speaker}
+avvia la stazione {station} da {service} in {speaker}
+riproduci la radio {station} da {service} in {speaker}
+avvia la radio {station} da {service} in {speaker}
+riproduci la stazione {station} in {speaker}
+avvia la stazione {station} in {speaker}
+avvia la radio {station} in {speaker}
+riproduci la stazione {station} da {service} su sonos
+avvia la stazione {station} da {service} su sonos
+riproduci la radio {station} da {service} su sonos
+avvia la radio {station} da {service} su sonos
+riproduci la stazione {station} su sonos
+avvia la stazione {station} su sonos
+riproduci la radio {station} su sonos
+avvia la radio {station} su sonos
+riproduci la stazione {station} da {service} in sonos
+avvia la stazione {station} da {service} in sonos
+riproduci la radio {station} da {service} in sonos
+avvia la radio {station} da {service} in sonos
+riproduci la stazione {station} in sonos
+avvia la stazione {station} in sonos
+riproduci la radio {station} in sonos
+avvia la radio {station} in sonos

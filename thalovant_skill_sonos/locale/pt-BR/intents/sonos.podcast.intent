@@ -1,0 +1,4 @@
+toque o podcast {podcast} do {service} no {speaker}
+toque o podcast {podcast} no {speaker}
+toque o podcast {podcast} do {service} no sonos
+toque o podcast {podcast} no sonos

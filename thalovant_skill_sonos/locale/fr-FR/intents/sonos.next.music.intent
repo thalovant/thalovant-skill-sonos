@@ -1,0 +1,16 @@
+musique suivante
+piste suivante
+(musique | chanson | piste) suivante (sur | dans) {speaker}
+joue la musique suivante
+mets la musique suivante
+passe à la musique suivante
+joue la chanson suivante
+mets la chanson suivante
+joue la piste suivante
+mets la piste suivante
+passe à la piste suivante
+(joue | mets | passe à) la (musique | chanson | piste) suivante (sur | dans) {speaker}
+passe (au titre | au morceau) suivant (sur | dans) {speaker}
+(musique | chanson | piste) suivante sur (le | ) sonos
+(joue | mets | passe à) la (musique | chanson | piste) suivante sur (le | ) sonos
+passe (au titre | au morceau) suivant sur (le | ) sonos

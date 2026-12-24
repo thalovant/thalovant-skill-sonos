@@ -1,0 +1,8 @@
+disable repeat mode
+turn off repeat mode
+disable repeat
+(disable | turn off) repeat (mode | ) (on | in) {speaker}
+stop repeating the queue
+stop repeating the (music | queue) (on | in) {speaker}
+(disable | turn off) repeat (mode | ) on (the | ) sonos
+stop repeating the (music | queue) on (the | ) sonos

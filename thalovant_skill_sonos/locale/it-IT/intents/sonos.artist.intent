@@ -1,0 +1,9 @@
+(riproduci | avvia) musica di {artist} (da {service} | ) (su | in) {speaker}
+riproduci musica di {artist} da {service} su sonos
+avvia musica di {artist} da {service} su sonos
+riproduci musica di {artist} su sonos
+avvia musica di {artist} su sonos
+riproduci musica di {artist} da {service} in sonos
+avvia musica di {artist} da {service} in sonos
+riproduci musica di {artist} in sonos
+avvia musica di {artist} in sonos

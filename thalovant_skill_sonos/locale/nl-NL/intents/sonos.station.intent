@@ -1,0 +1,5 @@
+speel (zender | radiozender) {station} (via {service} | ) op {speaker}
+speel zender {station} via {service} op sonos
+speel radiozender {station} via {service} op sonos
+speel zender {station} op sonos
+speel radiozender {station} op sonos

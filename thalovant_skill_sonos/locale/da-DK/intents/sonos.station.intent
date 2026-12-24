@@ -1,0 +1,5 @@
+afspil (stationen | radiostationen) {station} (fra {service} | ) på {speaker}
+afspil stationen {station} fra {service} på sonos
+afspil radiostationen {station} fra {service} på sonos
+afspil stationen {station} på sonos
+afspil radiostationen {station} på sonos

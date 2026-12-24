@@ -1,0 +1,6 @@
+(enable | turn on) repeat (mode | )
+(enable | turn on) repeat (mode | ) (on | in) {speaker}
+repeat the music
+repeat the (music | queue) (on | in) {speaker}
+(enable | turn on) repeat (mode | ) on (the | ) sonos
+repeat the (music | queue) on (the | ) sonos

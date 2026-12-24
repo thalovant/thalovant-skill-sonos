@@ -1,6 +1,0 @@
-fai partire il podcast {podcast} (su | in) {speaker}
-fai partire da {service} il podcast {podcast} (su | in) {speaker}
-fai partire il podcast {podcast} da {service} (su | in) {speaker}
-riproduci [il] podcast {podcast} (su | in) {speaker}
-riproduci da {service} [il] podcast {podcast} (su | in) {speaker}
-riproduci [il] podcast {podcast} da {service} (su | in) {speaker}

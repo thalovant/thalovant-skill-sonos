@@ -1,0 +1,6 @@
+recursive-include thalovant_skill_sonos/locale *
+recursive-include thalovant_skill_sonos/handed_back *
+include thalovant_skill_sonos/skill.json
+include skill.json
+include README.md
+include LICENSE

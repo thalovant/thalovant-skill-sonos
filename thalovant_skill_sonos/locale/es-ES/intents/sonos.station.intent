@@ -1,0 +1,6 @@
+reproduce la emisora {station} desde {service} en {speaker}
+reproduce la radio {station} desde {service} en {speaker}
+reproduce la emisora {station} desde {service} en sonos
+reproduce la radio {station} desde {service} en sonos
+reproduce la emisora {station} en sonos
+reproduce la radio {station} en sonos

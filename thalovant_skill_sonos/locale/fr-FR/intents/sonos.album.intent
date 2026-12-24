@@ -1,0 +1,10 @@
+lance l'album {album} sur {speaker}
+mets l'album {album} dans {speaker}
+lance l'album {album} dans {speaker}
+(joue | mets | lance) l'album {album} (de | par) {artist} (sur | dans) {speaker}
+(joue | mets | lance) l'album {album} depuis {service} (sur | dans) {speaker}
+(joue | mets | lance) l'album {album} (de | par) {artist} depuis {service} (sur | dans) {speaker}
+(joue | mets | lance) l'album {album} sur (le | ) sonos
+(joue | mets | lance) l'album {album} (de | par) {artist} sur (le | ) sonos
+(joue | mets | lance) l'album {album} depuis {service} sur (le | ) sonos
+(joue | mets | lance) l'album {album} (de | par) {artist} depuis {service} sur (le | ) sonos

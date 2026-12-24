@@ -1,0 +1,7 @@
+toque a estação {station} do {service} no {speaker}
+toque a rádio {station} do {service} no {speaker}
+toque a estação {station} no {speaker}
+toque a estação {station} do {service} no sonos
+toque a rádio {station} do {service} no sonos
+toque a estação {station} no sonos
+toque a rádio {station} no sonos

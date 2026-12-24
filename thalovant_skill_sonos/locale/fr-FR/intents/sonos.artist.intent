@@ -1,0 +1,8 @@
+(joue | mets) de la musique de {artist} (sur | dans) {speaker}
+(joue | mets) de la musique de {artist} depuis {service} (sur | dans) {speaker}
+(joue | mets) l'artiste {artist} (sur | dans) {speaker}
+(joue | mets) l'artiste {artist} depuis {service} (sur | dans) {speaker}
+(joue | mets) de la musique de {artist} sur (le | ) sonos
+(joue | mets) de la musique de {artist} depuis {service} sur (le | ) sonos
+(joue | mets) l'artiste {artist} sur (le | ) sonos
+(joue | mets) l'artiste {artist} depuis {service} sur (le | ) sonos

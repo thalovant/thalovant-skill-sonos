@@ -1,0 +1,23 @@
+joue une playlist {playlist} sur {speaker}
+mets une playlist {playlist} sur {speaker}
+lance une playlist {playlist} sur {speaker}
+joue une liste de lecture {playlist} sur {speaker}
+mets une liste de lecture {playlist} sur {speaker}
+lance une liste de lecture {playlist} sur {speaker}
+mets la playlist {playlist} dans {speaker}
+lance la playlist {playlist} dans {speaker}
+mets ma playlist {playlist} dans {speaker}
+lance ma playlist {playlist} dans {speaker}
+joue une playlist {playlist} dans {speaker}
+mets une playlist {playlist} dans {speaker}
+lance une playlist {playlist} dans {speaker}
+mets la liste de lecture {playlist} dans {speaker}
+lance la liste de lecture {playlist} dans {speaker}
+mets ma liste de lecture {playlist} dans {speaker}
+lance ma liste de lecture {playlist} dans {speaker}
+joue une liste de lecture {playlist} dans {speaker}
+mets une liste de lecture {playlist} dans {speaker}
+lance une liste de lecture {playlist} dans {speaker}
+(joue | mets | lance) (la | ma | une) (playlist | liste de lecture) {playlist} depuis {service} (sur | dans) {speaker}
+(joue | mets | lance) (la | ma | une) (playlist | liste de lecture) {playlist} sur (le | ) sonos
+(joue | mets | lance) (la | ma | une) (playlist | liste de lecture) {playlist} depuis {service} sur (le | ) sonos

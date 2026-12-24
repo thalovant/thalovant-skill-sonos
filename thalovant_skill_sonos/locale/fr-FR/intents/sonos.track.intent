@@ -1,0 +1,8 @@
+(joue | mets) (le titre | la chanson | le morceau) {track} (sur | dans) {speaker}
+(joue | mets) (le titre | la chanson | le morceau) {track} (de | par) {artist} (sur | dans) {speaker}
+(joue | mets) (le titre | la chanson | le morceau) {track} depuis {service} (sur | dans) {speaker}
+(joue | mets) (le titre | la chanson | le morceau) {track} (de | par) {artist} depuis {service} (sur | dans) {speaker}
+(joue | mets) (le titre | la chanson | le morceau) {track} sur (le | ) sonos
+(joue | mets) (le titre | la chanson | le morceau) {track} (de | par) {artist} sur (le | ) sonos
+(joue | mets) (le titre | la chanson | le morceau) {track} depuis {service} sur (le | ) sonos
+(joue | mets) (le titre | la chanson | le morceau) {track} (de | par) {artist} depuis {service} sur (le | ) sonos

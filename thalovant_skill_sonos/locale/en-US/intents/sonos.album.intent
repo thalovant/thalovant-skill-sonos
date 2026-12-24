@@ -1,0 +1,16 @@
+play the album {album} in {speaker}
+play the album {album} by {artist} (on | in) {speaker}
+play the album {album} from {service} (on | in) {speaker}
+play the album {album} by {artist} from {service} (on | in) {speaker}
+play {album} album (on | in) {speaker}
+play {album} album by {artist} (on | in) {speaker}
+play {album} album from {service} (on | in) {speaker}
+play {album} album by {artist} from {service} (on | in) {speaker}
+play the album {album} on (the | ) sonos
+play the album {album} by {artist} on (the | ) sonos
+play the album {album} from {service} on (the | ) sonos
+play the album {album} by {artist} from {service} on (the | ) sonos
+play {album} album on (the | ) sonos
+play {album} album by {artist} on (the | ) sonos
+play {album} album from {service} on (the | ) sonos
+play {album} album by {artist} from {service} on (the | ) sonos

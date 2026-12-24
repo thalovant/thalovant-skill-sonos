@@ -1,0 +1,4 @@
+afspil albummet {album} af {artist} fra {service} på {speaker}
+afspil albummet {album} på {speaker}
+afspil albummet {album} af {artist} fra {service} på sonos
+afspil albummet {album} på sonos
