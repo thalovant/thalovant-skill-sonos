@@ -7,7 +7,7 @@ play next track
 play (the | ) next (song | track) (on | in) {speaker}
 skip the song
 skip the track
-skip (this | the) (song | track) (on | in) {speaker}
+(skip | skipped) (this | the) (song | track) (on | in) {speaker}
 next (song | track | music) on (the | ) sonos
 play (the | ) next (song | track) on (the | ) sonos
 skip (this | the) (song | track) on (the | ) sonos

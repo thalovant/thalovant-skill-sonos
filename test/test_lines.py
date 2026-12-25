@@ -101,6 +101,23 @@ def test_a_handed_back_sentence_is_not_published_too(locale) -> None:
             assert sentence.lower() not in open_lines, (path, sentence)
 
 
+def test_a_tense_only_a_recognizer_writes_is_in_the_english_lines_and_no_other() -> None:
+    """ "Skipped", "stopped" and "sonospeakers" are what a hub wrote for English speech. Nobody
+    heard what a recognizer makes of another language, and none was made up."""
+    words = {"skipped", "stopped", "sonospeakers"}
+    holding = {locale for locale in LOCALES for _, sentence in published(locale)
+               if words & set(sentence.lower().split())}
+    assert holding == {"en-US"}
+    without_a_room = {sentence for path in (HANDED_BACK / "en-US").glob("*.lines")
+                      for sentence in sentences(path) if words & set(sentence.split())}
+    assert without_a_room == {"stopped music", "stopped the music", "skipped this song",
+                              "skipped the song", "skipped this track", "skipped the track"}
+    open_lines = [sentence for path in (LOCALE / "en-US" / "intents").glob("*.intent")
+                  for sentence in sentences(path) if words & set(sentence.split())]
+    # Published, such a sentence names a room or a length, or asks which speakers there are.
+    assert open_lines and all("{" in sentence or "sonospeakers" in sentence for sentence in open_lines)
+
+
 def test_only_lines_files_and_a_readme_live_beside_the_locale_tree() -> None:
     for path in HANDED_BACK.rglob("*"):
         if path.is_file():
@@ -128,6 +145,14 @@ def test_only_lines_files_and_a_readme_live_beside_the_locale_tree() -> None:
     ("next song", "en-US", "sonos.next.music.intent", {}),  # handed back by its owner, read here
     ("play the album Rumours on the kitchen", "en-US", "sonos.album.intent",
      {"album": "Rumours", "speaker": "the kitchen"}),
+    # As a hub's speech recognition wrote "skip", "stop" and "Sonos speakers".
+    ("Skipped the song in the Office", "en-US", "sonos.next.music.intent", {"speaker": "the Office"}),
+    ("stopped music in Zoé's Office", "en-US", "sonos.stop.music.intent", {"speaker": "Zoé's Office"}),
+    ("stopped the music in the office", "en-US", "sonos.stop.music.intent", {"speaker": "the office"}),
+    ("which sonospeakers do i have", "en-US", "sonos.discovery.intent", {}),
+    ("stopped the music in twenty minutes", "en-US", "sonos.sleep.after.intent", {"minutes": "twenty"}),
+    ("stopped the music", "en-US", "sonos.stop.music.intent", {}),  # without a room: read, not published
+    ("skipped the song", "en-US", "sonos.next.music.intent", {}),
 ])
 def test_a_sentence_is_read_as_it_was_said(own, said, locale, intent, slots) -> None:
     read = own.read(said, [locale])

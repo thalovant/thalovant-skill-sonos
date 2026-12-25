@@ -180,3 +180,48 @@ do, and what it would change. None is done.
   the word "Sonos" and the word lists (suggestions 4 to 6 say what each needs). The locale then
   goes into `supported.json`.
 - **Impact.** One more language of the hubs.
+
+## 17. Teach the hub's speech recognition "Sonos speakers" and the imperative
+
+- **Problem.** On a hub with 0.2.1, three spoken questions were written differently from what
+  was said: "which sonospeakers do I have", "skipped the song in the office", "stopped music in
+  the office" ([the audit](AUDIT.md#version-021)). 0.2.2 reads those three forms. That is a
+  patch in the wrong place: the next form the recognizer writes is again a sentence of no
+  skill, in any language, and every skill of the hub would need lists of its own. A line in the
+  past tense also turns a statement into a request ("stopped the music in the office").
+- **Proposal.** Fix it where the words are written. Give the recognizer of the hubs "Sonos" as
+  a known word, and a bias towards the imperative at the start of a sentence said to a device:
+  nobody tells a speaker what they did. Or put it right in one place after the recognizer and
+  before the intent stages, for every skill. Then take "skipped", "stopped" and "sonospeakers"
+  out of this skill
+  (`sonos.next.music.*`, `sonos.stop.music.*`, `sonos.sleep.after.intent`,
+  `sonos.discovery.*`, `SonosKeyword.voc`, `handed_back/en-US/`).
+- **Impact.** Spoken sentences that reach their skill as they were said, in every language and
+  for every skill; three patches fewer here.
+
+## 18. Count what the recognizer writes, per skill sentence
+
+- **Problem.** The three forms of 0.2.2 came from one evening and two voices: 15 spoken clips,
+  9 of which reached the speakers. Nothing says how often a sentence of this skill is written
+  wrong, or which ones.
+- **Proposal.** Speak every row of [the table](REFERENCE.md#sentences-and-requests) to a hub
+  with several voices, keep what the recognizer wrote beside what was said, and count. The
+  bench that plays the clips is not in this repository.
+- **Impact.** Says whether three forms are the whole problem or the first three, before
+  anybody writes a fourth.
+
+## 19. Read a transport verb only where a request has it
+
+- **Problem.** A sentence a stage hands to the skill, and that is not one of its lines, is taken
+  when it holds a word of the intent's `.required` list. The list cannot say where the word
+  stands. Beside six other skills, in a home with Sonos only, "who can stop the music" stopped
+  the music, "I will stop the music in the office" stopped it without the room, and "did you
+  skip the song" skipped one ([the audit](AUDIT.md#the-forms-of-022-beside-the-other-skills)).
+  0.2.2 keeps the past tense away with a list of subjects ("I stopped", "who skipped"); a list
+  like that for the present tense would never end.
+- **Proposal.** For the transport intents (stop, pause, resume, next, previous), take a
+  sentence that is not one of the skill's lines only when its verb comes first, after an
+  optional "please" or "can you" (`SonosSkill._kept_away`). Measure it beside the other skills
+  before and after, with the statements of the audit.
+- **Impact.** A question or a statement about the music no longer stops or skips it. Some
+  paraphrases a stage matched rightly would be handed back; the measurement says how many.

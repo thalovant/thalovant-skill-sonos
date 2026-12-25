@@ -1,5 +1,95 @@
 # Maintenance report
 
+## 2026-12-24: version 0.2.2, three sentences as a hub's speech recognition wrote them
+
+### What changed
+
+| Area | Change | Why |
+| --- | --- | --- |
+| Sentences, English | `sonos.discovery.intent`: two lines with "sonospeakers". `sonos.next.music.intent`: "skipped" beside "skip" in the line with a room. `sonos.stop.music.intent`: "stopped" beside "stop" in the line with a room | On a hub with 0.2.1, three spoken questions were written "which sonospeakers do I have", "skipped the song in the office" and "stopped music in the office", and none reached a Sonos request ([AUDIT.md](AUDIT.md#version-021)) |
+| Sentences, English | `sonos.sleep.after.intent`: "stopped" beside "stop" in the six lines that say "the music" | With "stopped" in the stop line alone, "stopped the music in twenty minutes" read as a room called "twenty minutes", which the stop intent's blacklist refuses: the sentence was handed back, where 0.2.1 at least named the sleep timer |
+| The word "Sonos" | `en-US/vocab/SonosKeyword.voc` holds "sonospeakers" | `SonosSkill.names_sonos` was false for the glued word: with Music Assistant online, the question was asked of the core and handed back when another skill would take it |
+| Word lists | `.required`: "sonospeakers"; "stopped music", "stopped the music"; "skipped the song", "skipped the track", "skipped this song", "skipped this track" | A published line must hold a phrase of its intent's list, or the stages drop the intent (`test_every_line_of_an_intent_holds_one_of_its_required_words`) |
+| Word lists | `sonos.stop.music.blacklist`: "stopped the movie" and the nine phrases like it. The blacklists of stop, next and the timed stop: "ago", and "I stopped" / "I skipped" with you, he, she, it, we, they and who | The blacklist named its verb: "stopped the movie in the kitchen", handed over by a stage, was sent as a stop in the kitchen. And a statement is not a request ([the measurement](AUDIT.md#the-forms-of-022-beside-the-other-skills)) |
+| Read, not published | `handed_back/en-US/`: "stopped (the) music", "skipped this / the song / track" | The same tense without a room |
+| Tests | `test/parsing.py`: 6 cases of `HARD`, the first three in the hub's words. [`test/test_gate.py`](test/test_gate.py): `HEARD`, `NOT_A_STOP`, `STATEMENTS` and 11 tests (96 cases). [`test/test_lines.py`](test/test_lines.py): 7 sentences read back, and `test_a_tense_only_a_recognizer_writes_is_in_the_english_lines_and_no_other`. `test/test_contract.py`: the version | |
+| Version | `0.2.2` | |
+
+No Python file of the package changed except `version.py`.
+
+### Decisions
+
+- **The forms with a room are published lines.** A stage that only names the intent hands over
+  no slot, and the request would leave without its room; the room has to be read from a line.
+  And the template engine, which has the published lines, is the first intent stage of a hub:
+  on the hub another skill had answered "which sonospeakers do I have".
+- **The forms without a room are read, not published.** "Stop the music" and "skip this song"
+  are another skill's sentences. A published "stopped the music" would be asked before that
+  skill; an unpublished one is read when a stage hands the sentence over or when no skill's
+  intent matched it. Measured beside six other skills: with Music Assistant online they go
+  where they went with 0.2.1.
+- **The timed stop got the same tense.** It is the one sentence of another intent the new stop
+  line would have taken and lost.
+- **The required lists hold phrases, not the bare past tense.** The first lists of this change
+  held "stopped" and "skipped". Measured beside six other skills, eight of ten statements then
+  stopped or skipped the music in a home with Sonos ("the music stopped", "who stopped the
+  music", "I skipped the song"). With the forms of the lines as phrases, and a subject or "ago"
+  as a blacklisted phrase, none of thirteen did.
+- **The word lists, not the code.** `SonosSkill._kept_away` and `lines.OwnLines` are unchanged:
+  every rule of this change is a line of a locale file, which the stages read too.
+
+Not done, and why:
+
+- **No other language.** Nobody has seen what a recognizer writes for a French sentence, and
+  none was made up (`test_a_tense_only_a_recognizer_writes_is_in_the_english_lines_and_no_other`).
+- **No other verb or tense** ("paused", "skips"): three forms were seen, three are read.
+- **The recognizer itself**, where the fault is
+  ([suggestion 17](SUGGESTIONS.md#17-teach-the-hubs-speech-recognition-sonos-speakers-and-the-imperative)).
+- **The present tense in another role** ("who can stop the music" stops it): older than this
+  change, measured now, recorded as [known issue 17](AUDIT.md#known-issues).
+- **No French bench, no whole measurement beside the other skills**: no French sentence
+  changed; beside the other skills, 43 sentences about this change were measured and nothing
+  else.
+
+### Verification
+
+The whole suite was run once on the final files, on Python 3.12 with the current releases:
+4,168 passed in 554 s, none skipped (104 more tests than 0.2.1). Before that:
+
+- the new tests with the vocabulary word, the "stopped the movie" phrases, the timed stop and
+  the unpublished lines taken out again: 15 failed, as they should;
+- `python test/parsing.py --per-intent --langs en-US` on Python 3.14 with a hub's package
+  versions: all 3,810 generated English sentences, the 78 read but not published and the 63
+  hard ones right in hub order ([the table](AUDIT.md#parsing)). That run had the lines of 0.2.2
+  and its first word lists; the lists were narrowed after it and the bench was not run again;
+- 43 English sentences beside six other skills in three kinds of home, 27 of them also with
+  the lines of 0.2.1, three times as the word lists changed
+  ([the table](AUDIT.md#the-forms-of-022-beside-the-other-skills)).
+
+`ruff check .`, `thalovant-skillkit check --no-fleet` and `--fleet-only` passed; the wheel and
+the source archive build as `0.2.2` and pass `check-artifacts`. The pull request's checks run
+the whole suite on Python 3.11, 3.12 and 3.14.
+
+Not run for 0.2.2: the French parsing bench (no French sentence changed), the whole
+measurement beside the other skills, `check_installed.py` on the built wheel, and `twine
+check`.
+
+Not verified: 0.2.2 on a hub. No clip was spoken to it, no hub loaded it, and no speaker
+skipped or stopped because of it ([AUDIT.md](AUDIT.md#not-proven)).
+
+### Transparency report
+
+- **AI model**: Claude Fable 5.2 (`claude-fable-5-2`, Anthropic), working as a coding agent.
+- **Actions taken**: checked the first edits of six locale files against how the skill and the
+  stages read them, and changed them (phrases in the required lists); added the timed stop,
+  the blacklist phrases, the word in `SonosKeyword.voc` and the unpublished lines; wrote the
+  tests and these documents; ran the tests, the English parsing bench and the measurement
+  beside six other skills on one laptop.
+- **Oversight**: asked for by the coordinating agent session, which gave the three sentences as
+  the hub wrote them, the counts of the run on the hub (measured there by Thalovant) and the
+  first edits of the six locale files. This change is a pull request a person reviews. No
+  speaker, bridge or hub was used. Nothing was merged, tagged or published by the agent.
+
 ## 2026-12-24: version 0.2.1, a quiet load and source lines that hold for a stopped room
 
 ### What changed

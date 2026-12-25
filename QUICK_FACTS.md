@@ -4,7 +4,7 @@
 | --- | --- |
 | Distribution | `thalovant-skill-sonos` |
 | Module | `thalovant_skill_sonos` |
-| Version | `0.2.1` (`thalovant_skill_sonos/version.py`), on the stable channel; published by the tag `v0.2.1`. Its tests use a simulated router and the real intent stages of a hub; none reaches a real hub, bridge or speaker. 0.1.0 and 0.2.0 were asked questions in a real household ([AUDIT.md](AUDIT.md#asked-of-a-real-household)); 0.2.1 was not |
+| Version | `0.2.2` (`thalovant_skill_sonos/version.py`), on the stable channel; published by the tag `v0.2.2`. Its tests use a simulated router and the real intent stages of a hub; none reaches a real hub, bridge or speaker. 0.1.0, 0.2.0 and 0.2.1 were asked questions in a real household, 0.2.1 also by voice ([AUDIT.md](AUDIT.md#asked-of-a-real-household)); 0.2.2 was not run on a hub |
 | Skill id | `thalovant-skill-sonos.thalovant` |
 | Entry point | group `opm.skill`: `thalovant-skill-sonos.thalovant = thalovant_skill_sonos:SonosSkill` |
 | Base class | `thalovant_skillkit.skill.ThalovantFallbackSkill` |
@@ -63,11 +63,21 @@ it.
 | `thalovant_skill_sonos/slots.py` | the one place a said value is changed: room, level, duration, signed setting, name, service |
 | `thalovant_skill_sonos/locale/<lang>/intents/` | 69 `.intent` files and `service.entity`; in `en-US` and `fr-FR` also a `.required` list per intent and 41 `.blacklist` lists. In the 14 other locales the 34 intent files added in 0.2.0 hold no sentence |
 | `thalovant_skill_sonos/locale/<lang>/dialog/` | 193 dialog files |
-| `thalovant_skill_sonos/locale/<lang>/vocab/SonosKeyword.voc` | the word "Sonos" |
-| `thalovant_skill_sonos/handed_back/<lang>/` | 210 lines read but not published: 6 short forms with a room, the others published by another skill of the fleet |
+| `thalovant_skill_sonos/locale/<lang>/vocab/SonosKeyword.voc` | the word "Sonos"; in `en-US` also "sonospeakers", as a hub's speech recognition wrote "Sonos speakers" |
+| `thalovant_skill_sonos/handed_back/<lang>/` | 212 lines read but not published: 6 short forms with a room, 2 English lines in the tense a hub's speech recognition wrote ("stopped (the) music", "skipped this / the song / track"), the others published by another skill of the fleet |
 | `test/parsing.py` | the parsing cases and the bench; `python test/parsing.py` prints the counts |
 | `test/test_loading.py` | the skill loaded in a real core with English, French, German and Hindi: what it registers and what it writes in the log |
 | Log line at load | `sonos: sentences registered for de-DE (35 of 69 intents), en-US (69 of 69), fr-FR (69 of 69); none for hi-IN` (`registered_line`), once, at info level |
+
+## As a hub's speech recognition wrote them (0.2.2, English only)
+
+| Said | Written | Read as | Where |
+| --- | --- | --- | --- |
+| "which Sonos speakers do I have" | "which sonospeakers do i have" | `sonos.discovery` | 2 lines of `sonos.discovery.intent`, `sonos.discovery.required`, `SonosKeyword.voc` |
+| "skip the song in the office" | "skipped the song in the office" | `sonos.next.music` | 1 line of `sonos.next.music.intent`, 4 phrases of `sonos.next.music.required`, 9 of `sonos.next.music.blacklist` ("ago", "I skipped" and 7 like it) |
+| "stop the music in the office" | "stopped music in the office" | `sonos.stop.music` | 1 line of `sonos.stop.music.intent`, 2 phrases of `sonos.stop.music.required`, 19 of `sonos.stop.music.blacklist` ("stopped the movie" and 9 like it, "ago", "I stopped" and 7 like it) |
+| "stop the music in twenty minutes" | not seen; "stopped the music in twenty minutes" | `sonos.sleep.after` | 6 lines of `sonos.sleep.after.intent`, 9 phrases of `sonos.sleep.after.blacklist` |
+| "skip the song", "stop the music" | not seen; "skipped the song", "stopped the music" | `sonos.next.music`, `sonos.stop.music` | `handed_back/en-US/`, read but not published |
 
 ## Locales
 

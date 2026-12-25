@@ -76,6 +76,17 @@ For shuffle or crossfade it is "… a source that does not allow that …". You 
 the room is stopped with the station still loaded: it is the source the room is set to that
 refuses, whether it plays or not. Pause and stop work on a radio.
 
+## I said "skip the song in the office" and nothing happened.
+
+The hub's speech recognition writes what it heard, and this skill reads what was written. On a
+hub with 0.2.1 it wrote "skipped the song in the office" for one voice, "stopped music in the
+office" for "stop the music in the office" for another, and "which sonospeakers do I have" for
+"which Sonos speakers do I have": none of the three was a sentence of the skill, and no request
+was sent. Since 0.2.2 the skill reads "skipped" where it reads "skip", "stopped" where it reads
+"stop" and "sonospeakers" where it reads "Sonos speakers", in English. That is three forms that
+were seen, not every way a sentence can be heard wrong: if nothing happens, say it again. In the
+other languages no such form is read; nobody has seen what a recognizer writes there.
+
 ## The hub's log says "sentences registered for …; none for hi-IN".
 
 That line is written once when the skill loads. It names each language of the hub the skill has

@@ -23,5 +23,11 @@ Since 0.2.0 the folders also hold the bare queue sentences ("add {query} to the 
 {speaker}": the Music Assistant skill publishes them word for word, and this skill reads them
 when that skill hands them back.
 
+Since 0.2.2 the English folder holds two lines in a tense nobody says to a speaker: "stopped (the)
+music" and "skipped this / the song / track". A hub's speech recognition wrote "stopped" for
+"stop" and "skipped" for "skip". With a room those forms are published lines; without one they
+are kept here, because "stop the music" and "skip this song" are another skill's sentences and a
+published line beside them would be asked before that skill.
+
 Any other sentence is here because the fleet check named it a duplicate when the locale tree was built. If
 the other skill drops the sentence, it can move back to `locale/<locale>/intents/`.
