@@ -666,7 +666,7 @@ def main() -> int:
 
     encoder = encoder_path()
     with isolated_xdg():
-        from house import Router
+        from house import home_router
         from thalovant_skillkit.testing_ovos import managed_minicroft
 
         from thalovant_skill_sonos import SonosSkill
@@ -676,7 +676,7 @@ def main() -> int:
                                secondary_langs=["fr-FR"], max_wait=180,
                                **Bench.options(encoder)) as croft:
             print(f"core ready in {time.monotonic() - started:.0f} s", file=sys.stderr)
-            router = Router(croft.bus)
+            router = home_router(croft.bus)
             bench = Bench(croft, router)
             undo = bench.spy(SonosSkill)
 

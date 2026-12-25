@@ -17,6 +17,9 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
+#: The connector id of Sonos on the hub's home router: every request of this skill names it.
+CONNECTOR = "sonos"
+
 #: The longest room name, music-service name and search text the connector accepts.
 MAX_NAME, MAX_PROVIDER, MAX_QUERY = 80, 40, 120
 
@@ -298,7 +301,7 @@ def sources() -> Action:
 
 
 __all__ = [
-    "DEVICE_OPTIONS", "ENQUEUE", "HOME_THEATER", "MAX_NAME", "MAX_PROVIDER", "MAX_QUERY",
+    "CONNECTOR", "DEVICE_OPTIONS", "ENQUEUE", "HOME_THEATER", "MAX_NAME", "MAX_PROVIDER", "MAX_QUERY",
     "MAX_SEEK_SECONDS", "MAX_SLEEP_MINUTES", "MAX_TONE", "MEDIA_TYPES", "PLAYBACK", "REPEAT", "SEEK",
     "SHUFFLE", "SOUND_OPTIONS", "TONE", "VERBS", "VOLUME_MODES", "Action", "InvalidArgument",
     "action", "battery", "device_option", "home_theater", "join", "join_all", "line_in", "mute",

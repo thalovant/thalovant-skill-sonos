@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.3.0 (2026-12-25)
+
+Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused.
+
+The skill asks the home through SkillKit's client of the hub's home router
+(`thalovant_skillkit.connector`, new in thalovant-skillkit 0.46.0) and no longer through a client
+of its own. No new sentence and no new request. For everything 0.2.2 answered, a person hears the
+same line with the same words. Not run on a hub.
+
+- **Changed: the client of the home router is SkillKit's.** `thalovant_skill_sonos/connector.py`
+  is deleted. `SonosSkill.initialize` builds `ConnectorLink.for_skill(self)`, which is closed when
+  the skill is unloaded, and `SonosSkill._ask` hands it each request. The skill keeps what is
+  about Sonos: the connector id and the closed verb set (`verbs.CONNECTOR`, `verbs.py`), and
+  which line says how a request ended (`ANSWERS`, `HUB_DIALOGS`, `UNANSWERED` and `hub_dialog` in
+  `__init__.py`).
+- **Requires thalovant-skillkit 0.46.0 or newer** (0.41.0 before).
+- **Unchanged:** the request and its 32-character id; the waits (3 s for `routed`, then 13.5 s
+  for the answer); the line for every answer of the home, for each of the router's seven error
+  codes, for a hub that routes nothing and for a home that does not answer in time; how a title,
+  an artist or a room from the home is cleaned before it is said (the skill's own `outside`, as
+  before: SkillKit's `Outcome.values()` also takes out `( ) [ ] |`, which would change "Rumours
+  (Deluxe Edition)", so it is not used).
+- **New: at most four requests wait at once** on one hub (`MAX_IN_FLIGHT` of the link). A fifth
+  sentence that arrives while four homes are still waiting is not sent and hears "Too many
+  requests right now. Try again in a moment." (`error.busy`, the line of the router's own
+  `busy`). Before, it was sent. A handler that waits holds a thread of the pool that also
+  delivers the answers, so past that number the answers themselves could not arrive.
+- **A hub whose bus client is not connected, or cannot send:** the request is not sent and the
+  outcome is "Thalovant can't reach your home right now" at once. Before, the handler waited up
+  to 10 s for the connection and 3 s more, to the same line, or the error left the handler.
+- **An answer must carry the router's stamp with its request id.** Before, a stamp that named
+  the session and no request id was taken too. The router writes both on everything it sends.
+- **Not changed, and why:** a room that is literally named "Ago" is still not skipped or stopped
+  by its name, and "skipped the song on the music player" is still read from a published line
+  ([known issues 18 and 19](AUDIT.md#known-issues)).
+
 ## 0.2.2 (2026-12-24)
 
 Three spoken questions that a hub's speech recognition wrote differently from the sentences of

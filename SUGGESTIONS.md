@@ -75,10 +75,16 @@ do, and what it would change. None is done.
 ## 7. Do not block a handler thread while a home answers
 
 - **Problem.** One sentence occupies one handler thread of the hub until its home answers, up to
-  13.5 s (`connector.ConnectorLink.ask`).
-- **Proposal.** Answer from the response handler instead of waiting in the intent handler, keeping
-  the per-request table that already exists.
-- **Impact.** Many slow homes at once no longer hold as many threads.
+  13.5 s (`thalovant_skillkit.connector.ConnectorLink.ask`). Since 0.3.0 four at most wait at
+  once on a hub, and a fifth is told to try again
+  ([known issue 6](AUDIT.md#known-issues)). The four places are shared by every home of the hub.
+- **Proposal.** First count it: the link writes one log line per request with how it ended and
+  how long it took, so a hub's log says how often `busy` is the link's own. If it is reached,
+  answer from the response handler instead of waiting in the intent handler. That is a change to
+  SkillKit's client, where the table of requests is; a larger number here would only move the
+  point at which the answers have no thread left.
+- **Impact.** Many slow homes at once no longer hold threads, and no home is told to try again
+  because of other homes.
 
 ## 8. Let the router say which music system a room belongs to
 
@@ -225,3 +231,42 @@ do, and what it would change. None is done.
   before and after, with the statements of the audit.
 - **Impact.** A question or a statement about the music no longer stops or skips it. Some
   paraphrases a stage matched rightly would be handed back; the measurement says how many.
+
+## 20. Let a word list leave a room's name alone
+
+- **Problem.** A phrase of an intent's `.blacklist` keeps the intent away wherever it stands in
+  the sentence. A room that is literally named "Ago" is therefore not skipped or stopped by its
+  name ([known issue 18](AUDIT.md#known-issues)). The lists are read by the intent stages and
+  by `SonosSkill._kept_away`, so a rule in the skill alone would not be enough, and the two
+  rules tried on paper both let statements through.
+- **Proposal.** In the intent specification the stages follow, let a blacklist phrase be marked
+  as "not inside a slot", and have the stages and `_kept_away` test such a phrase on the
+  sentence without its slot values. Mark the time words ("ago") and leave the others ("movie")
+  as they are. Measure beside the other skills with the statements of the audit before and
+  after.
+- **Impact.** A room can carry any name. Nothing changes for a sentence that says when
+  something happened.
+
+## 21. One cleaner for the words of a home
+
+- **Problem.** A title, an artist or a room from the home is cleaned by the skill's own
+  `outside` (`thalovant_skillkit.safety.speakable`, and braces out). SkillKit's client offers
+  `Outcome.values()`, which uses `outside_text.dialog_safe` and also takes out `( ) [ ] |`:
+  "Rumours (Deluxe Edition)" becomes "Rumours Deluxe Edition". The skill does not use it, so
+  that 0.3.0 says and shows what 0.2.2 did. Its lines are filled by `str.format`, which gives
+  those marks no meaning.
+- **Proposal.** Decide it once in SkillKit for every connector skill: either `Outcome.values()`
+  keeps brackets for a skill whose lines are filled that way, or the skills agree that a title
+  is said without them. Then use `Outcome.values()` here and delete `outside`.
+- **Impact.** One cleaner for the fleet. If brackets go, titles read slightly differently on a
+  screen; a voice says them the same.
+
+## 22. Say nothing when the skill is unloaded in the middle of a request
+
+- **Problem.** A request that is waiting when the skill is unloaded ends as `closed`, and the
+  skill says "Your Thalovant home bridge didn't answer in time", as it did before SkillKit told
+  this case apart from a timeout (`UNANSWERED` in `__init__.py`). The bridge may have answered
+  in time: the hub stopped listening. SkillKit's reference suggests saying nothing.
+- **Proposal.** Decide whether silence or a line of its own ("I was restarted, so I can't tell
+  if that worked") is better for somebody who is waiting, and change `UNANSWERED[CLOSED]`.
+- **Impact.** One sentence during a hub's update, for whoever asked in that second.

@@ -1,11 +1,26 @@
 # Audit
 
 Known issues, what is not proven, and what was measured. Written 2026-12-24 for version 0.2.0
-and changed for 0.2.1 and 0.2.2, from the test runs and measurements named in each section. A
-fixed issue is deleted from this file, not struck through.
+and changed for 0.2.1, 0.2.2 and, on 2026-12-25, 0.3.0, from the test runs and measurements named
+in each section. A fixed issue is deleted from this file, not struck through.
 
 ## Not proven
 
+- **0.3.0 has not been on a hub, and it cannot be installed on one yet.** It needs
+  thalovant-skillkit 0.46.0, and the hub image pins 0.43.1 by hash. The skill now asks through
+  SkillKit's client of the home router (`thalovant_skillkit.connector.ConnectorLink`). Here that
+  client met SkillKit's `FakeRouter` and nothing else
+  ([`test/house.py`](test/house.py), [`test/test_connector.py`](test/test_connector.py)): the
+  real router, a real bus client and a bridge were not part of any run. Three things were read
+  and not run:
+  - The link takes an answer only when the router's stamp carries the request id; the skill's
+    own client also took a stamp with the session and no id. The router writes both on
+    everything it sends a skill: read in its source.
+  - With a bus client that is not connected the link sends nothing and says so at once. A real
+    bus client was never disconnected in a test: a double says it is
+    (`test_a_bus_that_is_not_connected_is_a_hub_out_of_reach_and_nothing_is_sent`).
+  - How often four requests wait at once on a hub (the link's cap,
+    [known issue 6](#known-issues)) was not measured.
 - **No test of this repository reaches a real home, and 0.2.2 has not been on a hub.** Every test
   speaks to a simulated router ([`test/house.py`](test/house.py)). The bridge's side of the
   `sonos` connector, the real router's timing, and a real speaker were not part of any run here.
@@ -143,11 +158,18 @@ run on the hub: no clip was spoken to 0.2.2.
    "rumours" ([suggestion 2](SUGGESTIONS.md#2-hand-a-sentence-back-in-the-letters-it-was-said-in-in-the-kit)).
    What this skill hands back keeps its letters (`SonosSkill.pass_on`;
    `test_a_sentence_is_handed_back_in_the_letters_it_was_said_in`).
-6. **One handler thread waits for one home**, up to 13.5 s
-   ([`connector.py`](thalovant_skill_sonos/connector.py), `ConnectorLink.ask`;
-   `test_one_home_that_never_answers_does_not_hold_another_back` in
+6. **One handler thread waits for one home**, up to 13.5 s, **and four at most wait at once on a
+   hub** (`SonosSkill._ask`; `ConnectorLink.ask` and `MAX_IN_FLIGHT` in
+   `thalovant_skillkit.connector`). A fifth sentence that arrives while four homes are still
+   waiting is told "Too many requests right now. Try again in a moment." and is not sent
+   (`test_a_fifth_household_asking_while_four_wait_is_told_to_try_again` in
+   [`test/test_connector.py`](test/test_connector.py)). The four places are the hub's, not a
+   home's: four slow homes keep every other home out until one of them ends. Until 0.2.2 there
+   was no cap, and a hub with five handler threads would have had none left to deliver an
+   answer. `test_one_home_that_never_answers_does_not_hold_another_back` in
    [`test/test_households.py`](test/test_households.py) shows that a second home is not held
-   back, not that threads never run out).
+   back by a first
+   ([suggestion 7](SUGGESTIONS.md#7-do-not-block-a-handler-thread-while-a-home-answers)).
 7. **In a home with Sonos and no other link, a few sentences meant for another system are read
    as Sonos sentences**: "what's playing on the TV" asks what plays in a room called "TV". See
    [the examples below](#sentences-of-the-other-skills).
@@ -202,6 +224,36 @@ run on the hub: no clip was spoken to 0.2.2.
     lines of 0.2.2; those three words have been in the `.required` lists since 0.1.0). A word
     list says which words a sentence holds, not what they do in it
     ([suggestion 19](SUGGESTIONS.md#19-read-a-transport-verb-only-where-a-request-has-it)).
+18. **A room that is literally named "Ago" is not skipped, stopped or stopped later by its
+    name.** "Skip the song in the Ago room" is handed back: "ago" is a phrase of
+    [`sonos.next.music.blacklist`](thalovant_skill_sonos/locale/en-US/intents/sonos.next.music.blacklist),
+    `sonos.stop.music.blacklist` and `sonos.sleep.after.blacklist`
+    (`test_a_room_called_ago_is_not_skipped_or_stopped_by_its_name` in
+    [`test/test_gate.py`](test/test_gate.py); found by CodeRabbit on pull request 5). Left as it
+    is, for one reason: a blacklist is a list of words that the intent stages read as well as
+    `SonosSkill._kept_away`, and neither can tell a room's name from a time. The two ways to let
+    the room through both let statements through. Writing out the times in place of the word
+    ("minutes ago", "a moment ago") misses "ages ago" and "three songs ago", and such a sentence
+    is then a request, which is what the word was added to stop
+    ([the measurement](#the-forms-of-022-beside-the-other-skills)). Not counting a blacklisted
+    word when it is the whole room would also open "turn up the volume on the film" and "mute
+    the music in the movie", which the lists of other intents keep away. The room is still
+    paused, resumed, set louder, grouped and asked about by its name, and skipped or stopped
+    from a device in it without naming it
+    ([suggestion 20](SUGGESTIONS.md#20-let-a-word-list-leave-a-rooms-name-alone)).
+19. **"Skipped the song on the music player" and "stopped the music on the music player" are
+    read from a published line, without a room.** The lines with a room,
+    `(skip | skipped) (this | the) (song | track) (on | in) {speaker}` and
+    `(stop | stopped) (the | ) music (on | in) {speaker}`, also read "the music player", which
+    names no room (`slots.NOT_ROOMS`), while the same tense without a room is read and not
+    published (found by CodeRabbit on pull request 5). Left as it is, for one reason: an intent
+    line cannot say what its slot may hold, and the sentence is the request the same words make
+    in the tense that was said. "Skip the song on the music player" is a published line too, and
+    both become a skip without a room; with Music Assistant online the other skills are asked
+    first for both
+    (`test_the_music_player_after_skipped_or_stopped_is_the_request_it_is_after_skip_or_stop`
+    in [`test/test_gate.py`](test/test_gate.py)). Taking the past tense out of the lines with a
+    room would undo 0.2.2.
 
 ## Parsing
 
@@ -702,8 +754,27 @@ What it says:
 
 ## What was run
 
-All on one laptop, 2026-12-24, one pytest process at a time. No test was skipped in any run
-(the hubs' encoder was downloaded).
+All on one laptop, 2026-12-24 and, for 0.3.0, 2026-12-25, one pytest process at a time. No test
+was skipped in any run (the hubs' encoder was downloaded).
+
+For 0.3.0:
+
+| What | With | Result |
+| --- | --- | --- |
+| `pytest` (whole suite), once, on the final Python files | Python 3.12, thalovant-skillkit 0.46.0 (the lowest version `pyproject.toml` allows, and the newest), ovos-core 3.8.1a1, ovos-padatious 2.3.9a1, ovos-m2v-pipeline 0.38.2a3, ovos-workshop 9.10.23a1, ovos-bus-client 2.12.7a3 | 4,226 passed in 433 s, none skipped: 58 more than 0.2.2 has |
+| `pytest test/test_connector.py test/test_households.py test/test_gate.py`, before that | the same | 388 passed in 5 s. A first run of the first two files alone had 1 failure, `test_nothing_about_a_home_stays_on_the_skill`: it counted the cache of word lists, which an earlier test file fills in a whole run. The test now leaves that cache out |
+| The skill's cleaner (`outside`) beside the link's `Outcome.values()`, 42 sample values in English and French | thalovant-skillkit 0.46.0 | 12 values differ, all by `( ) [ ] \|` taken out: "Rumours (Deluxe Edition)" gives "Rumours Deluxe Edition". The skill keeps its cleaner |
+| `ruff check .`, and `ruff check --select E9,F63,F7,F82 .` as `test.yml` runs it | ruff 0.17.8 | clean |
+| `thalovant-skillkit check --no-fleet` | | ok: the skill keeps its contracts |
+| `thalovant-skillkit check --fleet-only` | the fleet's public sentence index | ok: this change claims nothing another skill owns. 12 notes, none about a sentence of this change |
+| `python -m build`, `thalovant-skillkit check-artifacts` | the 0.3.0 wheel and source archive | ok; the wheel requires `thalovant-skillkit>=0.46.0` and holds no `connector.py` |
+
+Not run for 0.3.0: anything on a hub, or on a hub's package versions (its image carries
+thalovant-skillkit 0.43.1, which 0.3.0 cannot be installed with); the whole suite on Python 3.11
+and 3.14 (the checks of the pull request on GitHub run it on 3.11, 3.12 and 3.14); the parsing
+bench and the measurement beside the other skills (no sentence and no word list changed);
+`check_installed.py` on the built wheel; `twine check`, which the release workflow runs when a
+version is tagged.
 
 For 0.2.2:
 
@@ -769,8 +840,11 @@ Not run for 0.2.0:
 - The kit's locale check wants the same files in every locale, so 1,540 word-list files of the 14
   other locales hold one comment line and 476 intent files hold two
   ([suggestion 10](SUGGESTIONS.md#10-let-a-locale-leave-an-intent-out)).
-- `connector.py`, `lines.py` and `slots.py` are in this repository; a hub's other connector skills
-  would write the same. They belong in SkillKit once it has them.
+- `lines.py` and `slots.py` are in this repository; a hub's other connector skills would write
+  the same. The client of the router was a third such file until 0.3.0, and is SkillKit's now.
+- The skill cleans a value from the home itself (`outside` in `__init__.py`) and does not use the
+  link's `Outcome.values()`: two cleaners for the same words
+  ([suggestion 21](SUGGESTIONS.md#21-one-cleaner-for-the-words-of-a-home)).
 - The intent handler blocks while the home answers (known issue 6).
 
 ## Security
@@ -783,8 +857,15 @@ Not run for 0.2.0:
   `test_a_link_the_client_wrote_itself_is_not_believed` in [`test/test_gate.py`](test/test_gate.py)).
 - Nothing about a home stays on the hub between two requests
   (`test_nothing_about_a_home_stays_on_the_skill`, `test_no_module_keeps_a_table_that_grows`,
-  `test_ten_homes_asking_at_once_each_hear_their_own_music` in
-  [`test/test_households.py`](test/test_households.py)).
+  `test_ten_homes_asking_four_at_a_time_each_hear_their_own_music` in
+  [`test/test_households.py`](test/test_households.py)). The table of requests in flight is
+  SkillKit's (`ConnectorLink`), keyed by request id and emptied as each request ends.
+- An answer reaches the home that asked and no other: it must name the request's id in its data
+  and in the router's stamp, and the stamp must name the session that asked
+  (`test_two_homes_with_the_same_room_and_session_get_their_own_answers` in
+  [`test/test_households.py`](test/test_households.py),
+  `test_an_answer_to_another_request_or_another_turn_is_ignored` in
+  [`test/test_connector.py`](test/test_connector.py)).
 - Text from a home (titles, rooms, services) is cleaned before it is spoken, and bounded in length
   (`test_a_title_from_outside_is_cleaned_before_it_is_said`, `test_a_very_long_title_is_cut` in
   [`test/test_dialogs.py`](test/test_dialogs.py)).

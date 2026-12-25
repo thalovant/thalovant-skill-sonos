@@ -23,13 +23,16 @@ Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of 
 
 ## Before you install
 
+- Version 0.3.0 needs thalovant-skillkit 0.46.0 on the hub. Release only after hubs carry
+  SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this
+  version's install is refused. 0.2.2 is the last version for an older image.
 - It needs a Thalovant hub with the home router, and a Thalovant home bridge in the home with its
   Sonos connector switched on. Without both, the skill stays silent and leaves every sentence to
   the other skills.
 - The tests of this repository use a simulated router and a real OpenVoiceOS core with the
   intent stages of a Thalovant hub. None of them reaches a real hub, bridge or speaker. Versions
   0.1.0, 0.2.0 and 0.2.1 were asked questions on a hub linked to a real household, 0.2.1 also by
-  voice; 0.2.2 was not run on a hub ([what is not proven](AUDIT.md#not-proven),
+  voice; 0.2.2 and 0.3.0 were not run on a hub ([what is not proven](AUDIT.md#not-proven),
   [what the real household showed](AUDIT.md#asked-of-a-real-household)).
 - What you say is written by the hub's speech recognition before this skill reads it, and it is
   not always written as you said it. By voice, on a hub with 0.2.1, "skip the song in the
@@ -111,7 +114,7 @@ Every sentence and the request it becomes: [REFERENCE.md](REFERENCE.md#sentences
 
 ## Install
 
-A version is published when its tag (`v0.2.2`) is made. A Thalovant hub gets
+A version is published when its tag (`v0.3.0`) is made. A Thalovant hub gets
 **Sonos** from the marketplace, or by hand in the hub's skill environment:
 
 ```sh

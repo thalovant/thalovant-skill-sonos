@@ -1,5 +1,115 @@
 # Maintenance report
 
+## 2026-12-25: version 0.3.0, the client of the home router is SkillKit's
+
+Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused.
+
+### What changed
+
+| Area | Change | Why |
+| --- | --- | --- |
+| Client of the home router | `thalovant_skill_sonos/connector.py` is deleted. `SonosSkill.initialize` builds `thalovant_skillkit.connector.ConnectorLink.for_skill(self)` and keeps it as `SonosSkill.home`; `SonosSkill._ask` hands it each request. `SonosSkill.shutdown` and `SonosSkill.link` are gone: `for_skill` closes the link when the skill is unloaded | thalovant-skillkit 0.46.0 has the one client for every connector skill. Three skills had each written it |
+| What stays in the skill | `verbs.CONNECTOR` (the connector id, `"sonos"`), beside the closed verb set that was already in `verbs.py`. `UNANSWERED` (how a request without an answer ended, to its dialog) and `hub_dialog` (the router's own answer, to its dialog) in `__init__.py`, beside `ANSWERS`, `ERROR_CODES` and `HUB_DIALOGS` | The kit ships no sentences and knows no connector's verbs |
+| `SonosSkill.speak_outcome` | Reads `Outcome.kind`: `answer`, `hub_error`, and the four of `UNANSWERED` | The kit tells a router error, a full link and a closed link apart from an answer and a timeout |
+| Dependency | `thalovant-skillkit>=0.46.0` in `pyproject.toml` (runtime and the `test` extra), in `artifacts.yml` and in `intents.yml` | `thalovant_skillkit.connector` is new in 0.46.0 |
+| Tests | [`test/house.py`](test/house.py): the hand-made router is replaced by SkillKit's `testing.FakeRouter` (`home_router`). [`test/test_connector.py`](test/test_connector.py): rewritten, 45 cases: the request, the link the skill builds, every way a request ends and its line. [`test/test_households.py`](test/test_households.py): ten homes are asked four at a time. [`test/test_gate.py`](test/test_gate.py): two tests for the review remarks below. `test/test_dialogs.py`, `test/test_contract.py`: the kinds and the version | |
+| Version | `0.3.0` (`thalovant_skill_sonos/version.py`, the only place; `pyproject.toml` reads it) | A new minimum for the dependency, and a cap that is new |
+
+### How each outcome is said, before and after
+
+| What happens | 0.2.2 (the skill's client) | 0.3.0 (`Outcome.kind`) | Dialog, in both |
+| --- | --- | --- | --- |
+| The home answers: a success, an answer to a question, an error of its own | `answer` | `answer` | by `speech_key` or `error_code` (`ANSWERS`, `ERROR_CODES`), with the answer's placeholders through the skill's cleaner |
+| The router answers `not_linked` | `answer` with `hub_error` | `hub_error` | `link.none` |
+| The router answers `agent_unavailable`, the request had not left, or it only reads | `answer` with `hub_error` | `hub_error` | `link.offline` |
+| The router answers `agent_unavailable`, the request had left and changes something | `answer` with `hub_error`, `delivered` | `hub_error`, `delivered` | `link.lost` |
+| The router answers `busy` | `answer` with `hub_error` | `hub_error` | `error.busy` |
+| The router answers `not_available` | `answer` with `hub_error` | `hub_error` | `link.not_available` |
+| The router answers `invalid_request` | `answer` with `hub_error` | `hub_error` | `music.failed` |
+| The router answers `unsupported` | `answer` with `hub_error` | `hub_error` | `link.outdated` |
+| The router answers `timeout` | `answer` with `hub_error` | `hub_error` | `link.timeout` |
+| The router answers a code the skill has no line for, or something that is no error | `answer`, `origin: "hub"` | `hub_error` (`other`) | `music.failed` |
+| Nothing says `routed` within 3 s | `unrouted` | `unrouted` | `hub.unreachable` |
+| `routed`, and no answer within 13.5 s | `timeout` | `timeout` | `link.timeout` |
+| The skill is unloaded while the request waits | `timeout` | `closed` | `link.timeout` |
+| The stamp says the home's Sonos link is offline | no request | no request | `link.offline` |
+| The stamp names no Sonos link | no request | no request | none: the sentence is handed back |
+
+Where SkillKit's client does something else than the skill's did:
+
+| | 0.2.2 | 0.3.0 | Can a person notice? |
+| --- | --- | --- | --- |
+| Waits | 3 s for `routed`, then 13.5 s | the same numbers | No |
+| Requests waiting at once | no limit | four; the fifth is `busy`, not sent, and hears `error.busy` | Yes, when five sentences for Sonos wait on one hub at the same moment: the fifth person hears "Too many requests right now. Try again in a moment." Before, the fifth was sent; on a hub whose handler pool has five threads, none was then left to deliver an answer |
+| A bus client that is not connected | the handler waited up to 10 s for the connection, then 3 s, then `hub.unreachable` | nothing is sent; `hub.unreachable` at once | Hardly: the line is the same, and it goes out through the same bus. A request that would have left after a short reconnection is no longer sent |
+| A bus that cannot send | the error left the handler: no line of the skill's | `unrouted`: `hub.unreachable` | Only if the bus can send again a moment later |
+| Which answer counts | the stamp names the session, and the request id if it names one | the stamp names the session and the request id | No: the router writes both on everything it sends |
+| A request id | 32 hexadecimal characters (`uuid4`) | 32 hexadecimal characters (`secrets`) | No |
+| A hub answer with a code of a home (`not_found`) and a second reading of the sentence | asked a second time | not asked again; `music.failed` | No: the router has no such answer |
+| Cleaning a title, an artist, a room | the skill's `outside` | the skill's `outside`: `Outcome.values()` is not used | No. `Outcome.values()` would also take out `( ) [ ] \|` and change "Rumours (Deluxe Edition)" |
+
+### Decisions
+
+- **The cap of four is the kit's and is kept.** A larger number would move the point at which
+  the answers have no thread left ([known issue 6](AUDIT.md#known-issues),
+  [suggestion 7](SUGGESTIONS.md#7-do-not-block-a-handler-thread-while-a-home-answers)).
+- **A closed link is said as a timeout**, as before. The kit's reference suggests saying
+  nothing; that would be a change in what a person hears
+  ([suggestion 22](SUGGESTIONS.md#22-say-nothing-when-the-skill-is-unloaded-in-the-middle-of-a-request)).
+- **A hub answer that is no error is a plain failure**, as before (`hub_dialog`): the kit reads
+  the code of any answer with `origin: "hub"`.
+- **No `validate` is passed to the link.** `verbs.py` builds and checks every request before the
+  link is asked.
+- **The link is built before the fallback and the intents are registered**, so that no sentence
+  can arrive before it. The skill's own client was made on first use.
+- **Two remarks CodeRabbit left on pull request 5 are left as they are**, each with its reason
+  and a test of what happens: a room literally named "Ago"
+  ([known issue 18](AUDIT.md#known-issues)) and "skipped the song on the music player"
+  ([known issue 19](AUDIT.md#known-issues)). Both fixes that were considered for the first let
+  statements through, which is what the word lists are there to stop.
+
+### Verification
+
+The whole suite was run once on the final Python files, in one pytest process, on Python 3.12
+with thalovant-skillkit 0.46.0 from PyPI and the current releases of the rest: 4,226 passed in
+433 s, none failed, none skipped. That is 58 more tests than 0.2.2 has: 24 in
+`test/test_connector.py` (45 now), 32 in `test/test_dialogs.py` (every kind of `UNANSWERED` in
+every locale), 3 in `test/test_gate.py`, one fewer in `test/test_households.py` (the module that
+was deleted is no longer read for tables that grow).
+
+Before that run, `test/test_connector.py`, `test/test_households.py` and `test/test_gate.py`
+were run alone: 388 passed in 5 s. A first run of the first two files alone had one failure:
+`test_nothing_about_a_home_stays_on_the_skill` depended on an earlier test file having read the
+French word lists. It now leaves that cache of locale files out, as it left the others out.
+
+`ruff check .`, and `ruff check --select E9,F63,F7,F82 .` as `test.yml` runs it, are clean.
+`thalovant-skillkit check --no-fleet` and `--fleet-only` passed (12 notes, none about a sentence
+of this change: no sentence changed). The wheel and the source archive build as `0.3.0`, require
+`thalovant-skillkit>=0.46.0`, hold no `connector.py` and pass `check-artifacts`.
+
+Not run for 0.3.0: the whole suite on Python 3.11 and 3.14 (the checks of the pull request run
+it on 3.11, 3.12 and 3.14); anything on a hub's package versions (a hub's image carries
+thalovant-skillkit 0.43.1, which this version cannot be installed with); the parsing bench
+`python test/parsing.py` and the measurement beside the other skills (no sentence and no word
+list changed; `test/test_parsing.py`, which sends every English and French sentence through hub
+order, is part of the suite and passed); `check_installed.py` on the built wheel; `twine check`.
+
+Not verified: 0.3.0 on a hub. It cannot be installed on one until the hub image carries
+thalovant-skillkit 0.46.0. SkillKit's client met SkillKit's `FakeRouter` here, never the real
+router, a real bus client or a bridge ([AUDIT.md](AUDIT.md#not-proven)).
+
+### Transparency report
+
+- **AI model**: Claude Fable 5.2 (`claude-fable-5-2`, Anthropic), working as a coding agent.
+- **Actions taken**: read SkillKit 0.46.0's client, its reference and its test doubles; deleted
+  the skill's client and moved the skill to SkillKit's; wrote `UNANSWERED`, `hub_dialog` and
+  `SonosSkill._ask`; compared the two clients line by line and the two cleaners on 42 sample
+  values; read the two open remarks of pull request 5 and checked each against the code and the
+  tests; rewrote and added tests; wrote these documents; ran the tests on one laptop.
+- **Oversight**: asked for by the coordinating agent session. This change is a pull request a
+  person reviews. No speaker, bridge or hub was used. Nothing was merged, tagged, released or
+  deployed by the agent.
+
 ## 2026-12-24: version 0.2.2, three sentences as a hub's speech recognition wrote them
 
 ### What changed

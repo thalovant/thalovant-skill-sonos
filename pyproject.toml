@@ -22,17 +22,18 @@ classifiers = [
   "Topic :: Multimedia :: Sound/Audio",
 ]
 dependencies = [
-  # The only runtime dependency. 0.41 has the link gate (`device.link_state`), `pass_on`, and the
+  # The only runtime dependency. 0.46 has the client of the hub's home router
+  # (`connector.ConnectorLink`), beside the link gate (`device.link_state`), `pass_on` and the
   # cleaner that takes a language (`safety.speakable(..., lang=)`). It brings ovos-workshop, Babel
   # (how a language joins a list) and the number parser (a volume said in words).
-  "thalovant-skillkit>=0.41.0",
+  "thalovant-skillkit>=0.46.0",
 ]
 
 [project.optional-dependencies]
 test = [
   "pytest>=7.0.0",
   # The testing extra brings ovoscope and the intent pipelines for the real-pipeline tests.
-  "thalovant-skillkit[testing]>=0.41.0",
+  "thalovant-skillkit[testing]>=0.46.0",
 ]
 
 [project.urls]

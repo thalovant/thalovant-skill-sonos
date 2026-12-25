@@ -432,9 +432,9 @@ def test_deciding_for_the_fallback_is_fast_once_the_lines_are_read(house) -> Non
 def test_an_unknown_room_is_worth_a_second_request_only_for_another_room() -> None:
     """A reading that takes the end of a title for a room is asked again without that room."""
     from house import answer
+    from thalovant_skillkit.connector import ANSWER, Outcome
 
     from thalovant_skill_sonos import SonosSkill, verbs
-    from thalovant_skill_sonos.connector import ANSWER, Outcome
 
     unknown = Outcome(ANSWER, "request", answer("music_player_unavailable", "error", "player_unavailable"))
     asked = verbs.play("Message", "track", "a Bottle")
@@ -947,6 +947,45 @@ def test_somebody_who_stopped_or_skipped_is_not_asking_for_it(house, intent, sen
     house.hear(intent, said(sentence, **slots))
     assert_handed_back(house, sentence)
     assert house.skill.can_answer(said(sentence)) is False
+
+
+def test_a_room_called_ago_is_not_skipped_or_stopped_by_its_name(house) -> None:
+    """Known issue 18 (AUDIT.md). "Ago" is in the `.blacklist` lists of next, stop and the timed
+    stop, and a list holds words, not what a word does in a sentence: a room of that name is kept
+    away with "a moment ago". The requests that have no such list reach the room by its name."""
+    for intent, sentence in (("sonos.next.music.intent", "skip the song in the Ago room"),
+                             ("sonos.stop.music.intent", "stop the music in the Ago room"),
+                             ("sonos.stop.music.intent", "stopped the music in Ago")):
+        house.reset()
+        house.hear(intent, said(sentence))
+        assert_handed_back(house, sentence)
+        assert house.skill.can_answer(said(sentence)) is False
+    house.reset()
+    house.hear("sonos.pause.music.intent", said("pause the music in the Ago room"))
+    assert house.handed_back() == []
+    assert house.router.last().data["args"] == {"target": {"name": "Ago room"}, "value": "pause"}
+
+
+@pytest.mark.parametrize(("intent", "written", "said_as", "value"), [
+    ("sonos.next.music.intent", "skipped the song on the music player",
+     "skip the song on the music player", "next"),
+    ("sonos.stop.music.intent", "stopped the music on the music player",
+     "stop the music on the music player", "stop"),
+])
+def test_the_music_player_after_skipped_or_stopped_is_the_request_it_is_after_skip_or_stop(
+        house, intent, written, said_as, value) -> None:
+    """Known issue 19 (AUDIT.md). A published line with a room also reads "the music player",
+    which names no room. It is the request the same words make in the tense that was said, and
+    with Music Assistant online the other skills are asked first, as for those."""
+    for sentence in (said_as, written):
+        house.reset()
+        house.hear(intent, said(sentence))
+        assert house.handed_back() == []
+        assert house.router.last().data["args"] == {"value": value}
+        house.reset()
+        house.hear(intent, said(sentence, music="online"))
+        assert_handed_back(house, sentence)
+        assert [asked.data["utterance"] for asked in house.pipeline.asked] == [sentence]
 
 
 def test_sonospeakers_says_sonos_so_the_question_stays_here_with_music_assistant_online(house) -> None:
