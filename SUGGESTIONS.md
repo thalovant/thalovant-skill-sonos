@@ -236,17 +236,17 @@ do, and what it would change. None is done.
 ## 20. Let a word list leave a room's name alone
 
 - **Problem.** A phrase of an intent's `.blacklist` keeps the intent away wherever it stands in
-  the sentence. A room that is literally named "Ago" is therefore not skipped or stopped by its
-  name ([known issue 18](AUDIT.md#known-issues)). The lists are read by the intent stages and
-  by `SonosSkill._kept_away`, so a rule in the skill alone would not be enough, and the two
-  rules tried on paper both let statements through.
+  the sentence. Since 0.3.0 the skill itself leaves a room named "Ago" alone (`TIME_WORDS`:
+  a time word directly after the room's preposition is a name), but the intent stages read the
+  same lists and still refuse the sentence, so it reaches the skill only through its fallback,
+  after every published intent of the hub ([known issue 18](AUDIT.md#known-issues)).
 - **Proposal.** In the intent specification the stages follow, let a blacklist phrase be marked
   as "not inside a slot", and have the stages and `_kept_away` test such a phrase on the
   sentence without its slot values. Mark the time words ("ago") and leave the others ("movie")
   as they are. Measure beside the other skills with the statements of the audit before and
   after.
-- **Impact.** A room can carry any name. Nothing changes for a sentence that says when
-  something happened.
+- **Impact.** A room named like a time word is reached as fast as any other. Nothing changes for
+  a sentence that says when something happened.
 
 ## 21. One cleaner for the words of a home
 

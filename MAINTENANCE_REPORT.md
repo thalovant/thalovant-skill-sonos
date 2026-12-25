@@ -62,11 +62,12 @@ Where SkillKit's client does something else than the skill's did:
   link is asked.
 - **The link is built before the fallback and the intents are registered**, so that no sentence
   can arrive before it. The skill's own client was made on first use.
-- **Two remarks CodeRabbit left on pull request 5 are left as they are**, each with its reason
-  and a test of what happens: a room literally named "Ago"
-  ([known issue 18](AUDIT.md#known-issues)) and "skipped the song on the music player"
-  ([known issue 19](AUDIT.md#known-issues)). Both fixes that were considered for the first let
-  statements through, which is what the word lists are there to stop.
+- **The two remarks CodeRabbit left on pull request 5.** A room literally named "Ago" is skipped
+  and stopped by its name again ([known issue 18](AUDIT.md#known-issues): a time word that
+  directly follows the room's preposition is the room's name; a time keeps the word before it,
+  so the statements stay away). "Skipped the song on the music player"
+  ([known issue 19](AUDIT.md#known-issues)) is by design and now said where the unpublished
+  lines are described.
 
 ### Verification
 
@@ -100,7 +101,13 @@ router, a real bus client or a bridge ([AUDIT.md](AUDIT.md#not-proven)).
 
 ### After the review of the pull request
 
-CodeRabbit left two remarks on #6, both right, both taken. [QUICK_FACTS.md](QUICK_FACTS.md) said 0.3.0 was "on the stable channel"; it is not tagged and not released, and the line now says so. [REFERENCE.md](REFERENCE.md), [AUDIT.md](AUDIT.md) (known issue 6) and [SUGGESTIONS.md](SUGGESTIONS.md) (7) gave 13.5 s as the longest wait of a handler; that is only the wait for the answer after `routed`. One request waits up to 3 s for `routed` and then 13.5 s (`ROUTED_WAIT`, `ROUTER_DEADLINE + ANSWER_MARGIN` in `thalovant_skillkit.connector`): 16.5 s, and a sentence that is asked for twice makes two requests, 33 s. The same was true of 0.2.2's own client; only the documents were wrong. Corrected at the same time: QUICK_FACTS and AUDIT said 0.2.2 had never been on a hub; it was loaded by a production hub on 2026-12-25 and asked 12 typed and 6 spoken questions, all answered right. Documents only: no code and no test changed.
+CodeRabbit left two remarks on #6, both right, both taken. [QUICK_FACTS.md](QUICK_FACTS.md) said 0.3.0 was "on the stable channel"; it is not tagged and not released, and the line now says so. [REFERENCE.md](REFERENCE.md), [AUDIT.md](AUDIT.md) (known issue 6) and [SUGGESTIONS.md](SUGGESTIONS.md) (7) gave 13.5 s as the longest wait of a handler; that is only the wait for the answer after `routed`. One request waits up to 3 s for `routed` and then 13.5 s (`ROUTED_WAIT`, `ROUTER_DEADLINE + ANSWER_MARGIN` in `thalovant_skillkit.connector`): 16.5 s, and a sentence that is asked for twice makes two requests, 33 s. The same was true of 0.2.2's own client; only the documents were wrong. Corrected at the same time: QUICK_FACTS and AUDIT said 0.2.2 had never been on a hub; it was loaded by a production hub on 2026-12-25 and asked 12 typed and 6 spoken questions, all answered right. Those were documents only.
+
+Then the two remarks of pull request 5, which this pull request had first left with a written reason. The first is fixed in the code: `TIME_WORDS` and `SonosSkill._rooms_named_like_a_time_left_out` in [`__init__.py`](thalovant_skill_sonos/__init__.py), with 10 tests in [`test/test_gate.py`](test/test_gate.py) (4 sentences to a room called Ago that are now sent, 6 that say when and are still handed back; the 4 fail without the change). The second is not a fault of the code: "skipped the song on the music player" is read by the same published line that reads "skip the song on the music player", the words name no room, and the other skills are asked first for both. What was wrong was the sentence that said past-tense forms without a room are never read from a published line; [`handed_back/README.md`](thalovant_skill_sonos/handed_back/README.md) now says what happens.
+
+And one remark of pull request 2, on a test: `test_a_failed_pypi_job_does_not_stop_the_other_publications` in [`test/test_contract.py`](test/test_contract.py) marked a job's `if:` in the same entry as its `needs:`, so a publication written `if: false` before `needs: build` passed. The two are now kept apart (`_needs_and_conditions`), and a test writes the keys in both orders. The other remark of that pull request (QUICK_FACTS said 0.1.0 was "on the stable channel" before it was published) is the same line as the first remark above.
+
+Run for these changes: the whole suite once on Python 3.12 with SkillKit 0.46.0, before the last test was added: 4,235 passed in 479 s; then `test/test_contract.py` alone: 10 passed. `ruff check .` is clean.
 
 ### Transparency report
 

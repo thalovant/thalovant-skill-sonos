@@ -32,9 +32,15 @@ same line with the same words. Not run on a hub.
   to 10 s for the connection and 3 s more, to the same line, or the error left the handler.
 - **An answer must carry the router's stamp with its request id.** Before, a stamp that named
   the session and no request id was taken too. The router writes both on everything it sends.
-- **Not changed, and why:** a room that is literally named "Ago" is still not skipped or stopped
-  by its name, and "skipped the song on the music player" is still read from a published line
-  ([known issues 18 and 19](AUDIT.md#known-issues)).
+- **A room that is literally named "Ago" is skipped and stopped by its name.** The word is in
+  three `.blacklist` lists to keep "a moment ago" away, and it kept such a room away too. The
+  skill no longer counts a time word that directly follows the room's preposition ("in the Ago
+  room", "on Ago"); "two days ago", "ages ago" and "three songs ago" still keep a sentence away.
+  On a hub the sentence comes through the skill's fallback, because the stages read the same
+  list ([known issue 18](AUDIT.md#known-issues)).
+- **Not changed, and why:** "skipped the song on the music player" is still read from a
+  published line, as "skip the song on the music player" is: the words name no room, and the
+  other skills are asked first ([known issue 19](AUDIT.md#known-issues)).
 
 ## 0.2.2 (2026-12-24)
 

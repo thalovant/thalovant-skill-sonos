@@ -86,6 +86,14 @@ SONOS_WORD = "SonosKeyword"
 #: wake word tells it from a line that only says why nothing happened.
 CLAIMED_META_KEY = "thalovant_claimed"
 
+#: A word of a `.blacklist` list that says when something happened ("a moment ago"), by language,
+#: with the words a room's name follows. Where the word directly follows one of them it is a
+#: room's name and not a time: nobody says when as "in ago" or "on the ago", and a time keeps the
+#: word before it ("two days ago", "ages ago", "three songs ago").
+TIME_WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "en": (("ago",), ("in", "on", "in the", "on the")),
+}
+
 #: Volume steps, as the original skill had them: "volume up" and "louder".
 VOLUME_STEP, LARGE_VOLUME_STEP = 10, 30
 #: How far "more bass" or "less treble" moves a setting that goes from -10 to 10.
@@ -790,11 +798,22 @@ class SonosSkill(ThalovantFallbackSkill):
         """
         said = [f" {fold_words(text)} " for text in phrasings]
         if any(f" {phrase} " in text for phrase in self._phrases(name, "blacklist", lang)
-               for text in said):
+               for text in map(lambda text: self._rooms_named_like_a_time_left_out(text, lang), said)):
             return True
         required = self._phrases(name, "required", lang)
         return bool(required) and not own_line and not any(
             f" {phrase} " in text for phrase in required for text in said)
+
+    @staticmethod
+    def _rooms_named_like_a_time_left_out(text: str, lang: str) -> str:
+        """`text` (folded, a space at each end) without a time word that stands where a room's
+        name does (`TIME_WORDS`): "skip the song in the ago room" is about a room called Ago, and
+        "skipped the song in the kitchen a moment ago" still says when."""
+        words, before = TIME_WORDS.get(lang.split("-")[0].lower(), ((), ()))
+        for word in words:
+            for lead in before:
+                text = text.replace(f" {lead} {word} ", f" {lead} ")
+        return text
 
     def room(self, said: str | None, lang: str) -> str | None:
         """The room a slot names, or None when it names none (`slots.room`)."""

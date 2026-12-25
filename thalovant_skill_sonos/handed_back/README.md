@@ -27,7 +27,10 @@ Since 0.2.2 the English folder holds two lines in a tense nobody says to a speak
 music" and "skipped this / the song / track". A hub's speech recognition wrote "stopped" for
 "stop" and "skipped" for "skip". With a room those forms are published lines; without one they
 are kept here, because "stop the music" and "skip this song" are another skill's sentences and a
-published line beside them would be asked before that skill.
+published line beside them would be asked before that skill. One case sits between the two: a
+published line with a room also reads "skipped the song on the music player", where the words in
+the room's place name no room (`slots.NOT_ROOMS`). It is then the request "skip the song on the
+music player" is, a published line too: sent without a room, after the other skills were asked.
 
 Any other sentence is here because the fleet check named it a duplicate when the locale tree was built. If
 the other skill drops the sentence, it can move back to `locale/<locale>/intents/`.

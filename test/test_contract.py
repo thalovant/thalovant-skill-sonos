@@ -7,6 +7,7 @@ import json
 import tomllib
 from pathlib import Path
 
+import pytest
 from thalovant_skillkit.checks import check_all
 
 import thalovant_skill_sonos
@@ -33,15 +34,13 @@ def test_the_identity_is_the_one_the_hub_expects() -> None:
     assert (ROOT / "skill.json").read_text() == (PACKAGE / "skill.json").read_text()
 
 
-def test_a_failed_pypi_job_does_not_stop_the_other_publications() -> None:
-    """In the release workflow the marketplace and the GitHub release wait for the build only.
-
-    A job that `needs` another is skipped when that one fails. PyPI is one of three places the
-    wheel goes; the hubs install from the marketplace.
-    """
+def _needs_and_conditions(workflow: str) -> tuple[dict[str, str], set[str]]:
+    """What each job of a workflow waits for (`needs:`), and the jobs that carry a condition of
+    their own (`if:`), whichever of the two keys is written first."""
     needs: dict[str, str] = {}
+    conditions: set[str] = set()
     job, in_jobs = "", False
-    for line in (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8").splitlines():
+    for line in workflow.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if not line.startswith(" "):
@@ -51,8 +50,30 @@ def test_a_failed_pypi_job_does_not_stop_the_other_publications() -> None:
         elif in_jobs and job and line.startswith("    needs:"):
             needs[job] = line.split(":", 1)[1].strip()
         elif in_jobs and job and line.startswith("    if:"):
-            needs[job] = needs.get(job, "") + " if"
+            conditions.add(job)
+    return needs, conditions
+
+
+def test_a_failed_pypi_job_does_not_stop_the_other_publications() -> None:
+    """In the release workflow the marketplace and the GitHub release wait for the build only,
+    and no publication carries a condition of its own.
+
+    A job that `needs` another is skipped when that one fails. PyPI is one of three places the
+    wheel goes; the hubs install from the marketplace.
+    """
+    needs, conditions = _needs_and_conditions(
+        (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
     assert needs == {"pypi": "build", "github-release": "build", "marketplace": "build"}
+    assert conditions == set()
+
+
+@pytest.mark.parametrize("keys", [("    if: false", "    needs: build"), ("    needs: build", "    if: false")])
+def test_a_publication_that_is_switched_off_is_seen_whatever_the_order_of_its_keys(keys) -> None:
+    """Found by CodeRabbit on pull request 2: with `if:` written before `needs:`, the mark of
+    the condition was overwritten by the dependency, and a publication switched off passed."""
+    workflow = "\n".join(("jobs:", "  build:", "    runs-on: ubuntu-latest", "  marketplace:", *keys,
+                          "    runs-on: ubuntu-latest"))
+    assert _needs_and_conditions(workflow) == ({"marketplace": "build"}, {"marketplace"})
 
 
 def test_the_only_runtime_dependency_is_the_kit() -> None:

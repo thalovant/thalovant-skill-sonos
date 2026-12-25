@@ -227,31 +227,30 @@ run on the hub: no clip was spoken to 0.2.2.
     lines of 0.2.2; those three words have been in the `.required` lists since 0.1.0). A word
     list says which words a sentence holds, not what they do in it
     ([suggestion 19](SUGGESTIONS.md#19-read-a-transport-verb-only-where-a-request-has-it)).
-18. **A room that is literally named "Ago" is not skipped, stopped or stopped later by its
-    name.** "Skip the song in the Ago room" is handed back: "ago" is a phrase of
+18. **A room that is literally named "Ago" is skipped and stopped by its name, on a hub by the
+    slower way.** "Ago" is a phrase of
     [`sonos.next.music.blacklist`](thalovant_skill_sonos/locale/en-US/intents/sonos.next.music.blacklist),
-    `sonos.stop.music.blacklist` and `sonos.sleep.after.blacklist`
-    (`test_a_room_called_ago_is_not_skipped_or_stopped_by_its_name` in
-    [`test/test_gate.py`](test/test_gate.py); found by CodeRabbit on pull request 5). Left as it
-    is, for one reason: a blacklist is a list of words that the intent stages read as well as
-    `SonosSkill._kept_away`, and neither can tell a room's name from a time. The two ways to let
-    the room through both let statements through. Writing out the times in place of the word
-    ("minutes ago", "a moment ago") misses "ages ago" and "three songs ago", and such a sentence
-    is then a request, which is what the word was added to stop
-    ([the measurement](#the-forms-of-022-beside-the-other-skills)). Not counting a blacklisted
-    word when it is the whole room would also open "turn up the volume on the film" and "mute
-    the music in the movie", which the lists of other intents keep away. The room is still
-    paused, resumed, set louder, grouped and asked about by its name, and skipped or stopped
-    from a device in it without naming it
+    `sonos.stop.music.blacklist` and `sonos.sleep.after.blacklist`, to keep "a moment ago" away.
+    Since 0.3.0 the skill does not count a time word that directly follows the room's
+    preposition ("in the Ago room", "on Ago"): `TIME_WORDS` and
+    `SonosSkill._rooms_named_like_a_time_left_out`
+    (`test_a_room_called_ago_is_skipped_and_stopped_by_its_name`, and
+    `test_a_time_still_keeps_the_sentence_away_also_beside_a_room_called_ago` for "two days ago",
+    "ages ago", "three songs ago" beside such a room, in [`test/test_gate.py`](test/test_gate.py);
+    found by CodeRabbit on pull request 5). What is left: the intent stages read the same list
+    and cannot tell a room from a time, so on a hub no stage gives the skill this sentence; the
+    skill's fallback reads it (`SonosSkill.can_answer`), after every published intent of the hub
+    has had it. Checked in the tests only, not on a hub
     ([suggestion 20](SUGGESTIONS.md#20-let-a-word-list-leave-a-rooms-name-alone)).
 19. **"Skipped the song on the music player" and "stopped the music on the music player" are
     read from a published line, without a room.** The lines with a room,
     `(skip | skipped) (this | the) (song | track) (on | in) {speaker}` and
     `(stop | stopped) (the | ) music (on | in) {speaker}`, also read "the music player", which
     names no room (`slots.NOT_ROOMS`), while the same tense without a room is read and not
-    published (found by CodeRabbit on pull request 5). Left as it is, for one reason: an intent
-    line cannot say what its slot may hold, and the sentence is the request the same words make
-    in the tense that was said. "Skip the song on the music player" is a published line too, and
+    published (found by CodeRabbit on pull request 5). By design, and said so where the unpublished
+    lines are described ([`handed_back/README.md`](thalovant_skill_sonos/handed_back/README.md)):
+    an intent line cannot say what its slot may hold, and the sentence is the request the same
+    words make in the tense that was said. "Skip the song on the music player" is a published line too, and
     both become a skip without a room; with Music Assistant online the other skills are asked
     first for both
     (`test_the_music_player_after_skipped_or_stopped_is_the_request_it_is_after_skip_or_stop`

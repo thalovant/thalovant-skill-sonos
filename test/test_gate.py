@@ -949,21 +949,36 @@ def test_somebody_who_stopped_or_skipped_is_not_asking_for_it(house, intent, sen
     assert house.skill.can_answer(said(sentence)) is False
 
 
-def test_a_room_called_ago_is_not_skipped_or_stopped_by_its_name(house) -> None:
-    """Known issue 18 (AUDIT.md). "Ago" is in the `.blacklist` lists of next, stop and the timed
-    stop, and a list holds words, not what a word does in a sentence: a room of that name is kept
-    away with "a moment ago". The requests that have no such list reach the room by its name."""
-    for intent, sentence in (("sonos.next.music.intent", "skip the song in the Ago room"),
-                             ("sonos.stop.music.intent", "stop the music in the Ago room"),
-                             ("sonos.stop.music.intent", "stopped the music in Ago")):
-        house.reset()
-        house.hear(intent, said(sentence))
-        assert_handed_back(house, sentence)
-        assert house.skill.can_answer(said(sentence)) is False
-    house.reset()
-    house.hear("sonos.pause.music.intent", said("pause the music in the Ago room"))
+@pytest.mark.parametrize(("intent", "sentence", "args"), [
+    ("sonos.next.music.intent", "skip the song in the Ago room", {"target": {"name": "Ago room"}, "value": "next"}),
+    ("sonos.next.music.intent", "skipped the track on Ago", {"target": {"name": "Ago"}, "value": "next"}),
+    ("sonos.stop.music.intent", "stop the music in the Ago room", {"target": {"name": "Ago room"}, "value": "stop"}),
+    ("sonos.stop.music.intent", "stopped the music in Ago", {"target": {"name": "Ago"}, "value": "stop"}),
+])
+def test_a_room_called_ago_is_skipped_and_stopped_by_its_name(house, intent, sentence, args) -> None:
+    """Found by CodeRabbit on pull request 5: "ago" is in the `.blacklist` lists of next, stop and
+    the timed stop to keep "a moment ago" away, and it kept a room of that name away too. A time
+    word that directly follows the room's preposition is the room's name (`TIME_WORDS`)."""
+    house.hear(intent, said(sentence))
     assert house.handed_back() == []
-    assert house.router.last().data["args"] == {"target": {"name": "Ago room"}, "value": "pause"}
+    assert house.router.last().data["args"] == args
+    assert house.skill.can_answer(said(sentence)) is True
+
+
+@pytest.mark.parametrize(("intent", "sentence"), [
+    ("sonos.next.music.intent", "skipped the song in the Ago room a moment ago"),
+    ("sonos.next.music.intent", "he skipped the song in the kitchen two days ago"),
+    ("sonos.next.music.intent", "skipped the song in the kitchen ages ago"),
+    ("sonos.next.music.intent", "skipped the song in the office three songs ago"),
+    ("sonos.stop.music.intent", "stopped the music in Ago long ago"),
+    ("sonos.stop.music.intent", "we stopped the music on the Ago speaker an hour ago"),
+])
+def test_a_time_still_keeps_the_sentence_away_also_beside_a_room_called_ago(house, intent, sentence) -> None:
+    """The word after a room's preposition is the room; the same word after anything else says
+    when, and a sentence that says when is a statement, not a request."""
+    house.hear(intent, said(sentence))
+    assert_handed_back(house, sentence)
+    assert house.skill.can_answer(said(sentence)) is False
 
 
 @pytest.mark.parametrize(("intent", "written", "said_as", "value"), [
