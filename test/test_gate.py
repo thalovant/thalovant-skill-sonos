@@ -782,3 +782,201 @@ def test_a_volume_sentence_that_names_nothing_is_still_the_device_s_own(house) -
     house.reset()
     house.hear("sonos.volume.down.intent", said("turn down the volume"))
     assert_handed_back(house, "turn down the volume")
+
+
+# -- as a hub's speech recognition writes them: "sonospeakers", "skipped", "stopped" -----------
+
+OFFICE = {"name": "office"}
+HEARD = [
+    # The first three are the words a hub wrote for three spoken questions (AUDIT.md).
+    ("sonos.discovery.intent", "which sonospeakers do i have", "targets", {}),
+    ("sonos.next.music.intent", "skipped the song in the office", "playback",
+     {"target": OFFICE, "value": "next"}),
+    ("sonos.stop.music.intent", "stopped music in the office", "playback",
+     {"target": OFFICE, "value": "stop"}),
+    ("sonos.stop.music.intent", "stopped the music in the office", "playback",
+     {"target": OFFICE, "value": "stop"}),
+    ("sonos.discovery.intent", "list my sonospeakers", "targets", {}),
+    ("sonos.next.music.intent", "Skipped this track on the Séjour", "playback",
+     {"target": {"name": "Séjour"}, "value": "next"}),
+    ("sonos.stop.music.intent", "stopped the music on the sonos", "playback", {"value": "stop"}),
+    # Without a room: read from the lines the skill does not publish.
+    ("sonos.next.music.intent", "skipped the song", "playback", {"value": "next"}),
+    ("sonos.stop.music.intent", "stopped the music", "playback", {"value": "stop"}),
+    ("sonos.stop.music.intent", "stopped music", "playback", {"value": "stop"}),
+]
+
+
+@pytest.mark.parametrize(("intent", "sentence", "verb", "args"), HEARD, ids=[row[1] for row in HEARD])
+def test_a_sentence_as_the_recognizer_wrote_it_is_the_request_that_was_said(
+        house, intent, sentence, verb, args) -> None:
+    """ "Skip the song in the office" was written "skipped the song in the office", "stop the
+    music in the office" "stopped music in the office" and "which Sonos speakers do I have"
+    "which sonospeakers do i have": no request was sent. Whichever intent a stage names, and when
+    none does, the sentence is read from the skill's lines."""
+    for named in (intent, "sonos.what.is.playing.intent"):
+        house.reset()
+        house.hear(named, said(sentence))
+        assert house.handed_back() == []
+        request = house.router.last().data
+        assert (request["verb"], request["args"]) == (verb, args)
+    assert house.skill.can_answer(said(sentence)) is True
+
+
+@pytest.mark.parametrize(("intent", "sentence", "verb", "args"), HEARD, ids=[row[1] for row in HEARD])
+@pytest.mark.parametrize("state", ["none", "unavailable", None])
+def test_what_the_recognizer_wrote_is_never_claimed_without_a_sonos_link(
+        house, intent, sentence, verb, args, state) -> None:
+    house.hear(intent, said(sentence, sonos=state, music="online"))
+    assert_handed_back(house, sentence)
+    assert house.skill.can_answer(said(sentence, sonos=state, music="online")) is False
+
+
+@pytest.mark.parametrize("verb", ["stop", "stopped"])
+def test_stopping_now_and_stopping_later_stay_two_requests_in_the_tense_a_recognizer_writes(
+        house, verb) -> None:
+    """ "Stopped the music in twenty minutes" is no room called "twenty minutes" to stop now."""
+    def heard(sentence: str) -> tuple[str, dict]:
+        """The request of one sentence a stage named a plain stop."""
+        house.reset()
+        house.hear("sonos.stop.music.intent", said(sentence))
+        assert house.handed_back() == []
+        return house.router.last().data["verb"], house.router.last().data["args"]
+
+    kitchen = {"name": "kitchen"}
+    assert heard(f"{verb} the music in the kitchen") == ("playback", {"target": kitchen, "value": "stop"})
+    assert heard(f"{verb} the music in 5 minutes") == ("sleep_timer", {"minutes": 5})
+    assert heard(f"{verb} the music in twenty minutes") == ("sleep_timer", {"minutes": 20})
+    assert heard(f"{verb} the music in two hours") == ("sleep_timer", {"minutes": 120})
+    assert heard(f"{verb} the music in the kitchen in 5 minutes") == (
+        "sleep_timer", {"target": kitchen, "minutes": 5})
+    assert heard(f"{verb} the music in 5 minutes in the kitchen") == (
+        "sleep_timer", {"target": kitchen, "minutes": 5})
+
+
+NOT_A_STOP = [
+    # the sentence, and the slot a stage might extract
+    ("{verb} the movie", {}),
+    ("{verb} the movie in the kitchen", {"speaker": "the kitchen"}),
+    ("{verb} film in the living room", {"speaker": "the living room"}),
+    ("{verb} the video", {}),
+    ("{verb} the episode in the kitchen", {"speaker": "the kitchen"}),
+    ("{verb} the show", {}),
+    # One of the skill's own lines, with words where the room goes that no room holds.
+    ("{verb} the music in the kitchen 5 minutes ago", {}),
+    ("{verb} the music in the kitchen an hour ago", {}),
+    ("{verb} the music in the kitchen with the sleep timer", {}),
+    ("{verb} the music in the kitchen a moment ago", {}),  # it says when: a statement, not a request
+]
+
+
+@pytest.mark.parametrize(("sentence", "slots"), NOT_A_STOP, ids=[row[0] for row in NOT_A_STOP])
+@pytest.mark.parametrize("verb", ["stop", "stopped"])
+def test_the_stop_blacklist_holds_for_the_tense_a_recognizer_writes(house, verb, sentence, slots) -> None:
+    """A film, a length and a sleep timer keep a plain stop away after "stopped" as after "stop"."""
+    sentence = sentence.format(verb=verb)
+    house.hear("sonos.stop.music.intent", said(sentence, **slots))
+    assert_handed_back(house, sentence)
+    assert house.skill.can_answer(said(sentence)) is False
+
+
+@pytest.mark.parametrize("sentence", [
+    "{verb} the song in 30 seconds",  # a line of the skill, and no room is called "30 seconds"
+    "{verb} the track in two minutes",
+    "{verb} the song in the queue",
+    "{verb} this track on the next page",
+    "{verb} the song in the office a moment ago",
+])
+@pytest.mark.parametrize("verb", ["skip", "skipped"])
+def test_the_next_blacklist_holds_for_the_tense_a_recognizer_writes(house, verb, sentence) -> None:
+    sentence = sentence.format(verb=verb)
+    house.hear("sonos.next.music.intent", said(sentence))
+    assert_handed_back(house, sentence)
+    assert house.skill.can_answer(said(sentence)) is False
+
+
+@pytest.mark.parametrize(("sentence", "slots"), [
+    ("skipped forward 30 seconds in the kitchen", {"speaker": "the kitchen"}),
+    ("skipped ahead two minutes", {}),
+    ("skipped to the next episode", {}),
+    ("skipped it to the queue", {}),
+])
+def test_skipped_with_a_word_of_another_request_is_not_the_next_song(house, sentence, slots) -> None:
+    """A stage's guess: none is "skipped the song", and each holds a word that belongs elsewhere."""
+    house.hear("sonos.next.music.intent", said(sentence, **slots))
+    assert_handed_back(house, sentence)
+
+
+@pytest.mark.parametrize(("sentence", "slots"), [
+    ("I stopped the music in the office 5 minutes ago", {}),
+    ("stopped the music in the office 5 minutes ago", {"speaker": "the office", "minutes": "5"}),
+    ("we turned off the music two hours ago", {"hours": "two"}),
+])
+def test_what_happened_some_time_ago_is_no_sleep_timer(house, sentence, slots) -> None:
+    """Beside six other skills, the prototype stage gave "I stopped the music in the office 5
+    minutes ago" to the sleep timer once its lines held "stopped", and the skill said the range
+    a sleep timer takes. "Ago" says when something happened: nothing is asked for."""
+    house.hear("sonos.sleep.after.intent", said(sentence, **slots))
+    assert_handed_back(house, sentence)
+    assert house.skill.can_answer(said(sentence)) is False
+
+
+STATEMENTS = [
+    # the intent a stage named, the sentence, the slot it might extract
+    ("sonos.stop.music.intent", "the music stopped", {}),
+    ("sonos.stop.music.intent", "the music stopped in the office", {"speaker": "the office"}),
+    ("sonos.stop.music.intent", "why has the music stopped", {}),
+    ("sonos.stop.music.intent", "I stopped the music", {}),
+    ("sonos.stop.music.intent", "I stopped the music in the office", {"speaker": "the office"}),
+    ("sonos.stop.music.intent", "who stopped the music", {}),
+    ("sonos.stop.music.intent", "they stopped music in the office", {"speaker": "the office"}),
+    ("sonos.next.music.intent", "I skipped the song", {}),
+    ("sonos.next.music.intent", "I skipped the song in the office", {"speaker": "the office"}),
+    ("sonos.next.music.intent", "we skipped this track", {}),
+    ("sonos.next.music.intent", "the song skipped", {}),
+    ("sonos.sleep.after.intent", "I stopped the music for 5 minutes", {"minutes": "5"}),
+]
+
+
+@pytest.mark.parametrize(("intent", "sentence", "slots"), STATEMENTS, ids=[row[1] for row in STATEMENTS])
+def test_somebody_who_stopped_or_skipped_is_not_asking_for_it(house, intent, sentence, slots) -> None:
+    """Beside six other skills, with the bare words "stopped" and "skipped" in the `.required`
+    lists, the prototype stage gave these to the skill and the music was stopped or skipped
+    (AUDIT.md). The lists hold the forms of the lines ("stopped the music"), and a subject
+    before the verb keeps the intent away."""
+    house.hear(intent, said(sentence, **slots))
+    assert_handed_back(house, sentence)
+    assert house.skill.can_answer(said(sentence)) is False
+
+
+def test_sonospeakers_says_sonos_so_the_question_stays_here_with_music_assistant_online(house) -> None:
+    """ "Which Sonos speakers do I have" says Sonos, and nothing is asked of the other skills. The
+    same question with the two words written as one must not go to the skill the stages name."""
+    assert house.skill.names_sonos("which sonospeakers do i have", "en-US") is True
+    for sentence in ("which sonos speakers do i have", "which sonospeakers do i have"):
+        house.reset()
+        house.hear("sonos.discovery.intent", said(sentence, music="online"))
+        assert house.handed_back() == [] and house.pipeline.asked == []
+        assert house.router.last().data["verb"] == "targets"
+
+
+@pytest.mark.parametrize(("intent", "sentence"), [
+    ("sonos.next.music.intent", "skipped the song in the office"),  # skipping a track
+    ("sonos.next.music.intent", "skipped the song"),
+    ("sonos.stop.music.intent", "stopped the music"),  # no room: the home's music
+])
+def test_music_assistant_online_takes_what_the_recognizer_wrote_as_it_takes_what_was_said(
+        house, intent, sentence) -> None:
+    """The rule of "skip the song in the office" and "stop the music": another skill would take it."""
+    house.hear(intent, said(sentence, music="online"))
+    assert_handed_back(house, sentence)
+    assert [asked.data["utterance"] for asked in house.pipeline.asked] == [sentence]
+
+
+def test_music_assistant_online_leaves_stopped_in_a_room_here_as_it_leaves_stop(house) -> None:
+    for sentence in ("stop the music in the office", "stopped the music in the office",
+                     "stopped music in the office"):
+        house.reset()
+        house.hear("sonos.stop.music.intent", said(sentence, music="online"))
+        assert house.handed_back() == [] and house.pipeline.asked == []
+        assert house.router.last().data["args"] == {"target": OFFICE, "value": "stop"}

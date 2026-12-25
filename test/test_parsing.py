@@ -40,12 +40,12 @@ pytestmark = pytest.mark.skipif(
 LANGS = parsing.LANGS
 #: Asked alone, a stage gets every fourth generated sentence: the whole set goes through the hub's
 #: order, which is what a hub runs, and through each stage alone in `python test/parsing.py`
-#: (AUDIT.md has those counts: the template engine 3,763 of 3,767 English and 5,002 of 5,002
-#: French, the prototype stage 3,259 and 4,221).
+#: (AUDIT.md has those counts: the template engine 3,807 of 3,810 English and 5,002 of 5,002
+#: French, the prototype stage 3,309 and 4,221).
 ALONE_EVERY = 4
-#: The fewest of those sentences each stage must match by itself, of 942 English and 1,251 French
-#: ones. Measured on a hub's versions with the hubs' encoder: the template engine 940 and 1,251,
-#: the prototype stage 816 and 1,057. A little under (1 % and 10 %), so that a new release of a
+#: The fewest of those sentences each stage must match by itself, of 953 English and 1,251 French
+#: ones. Measured on a hub's versions with the hubs' encoder: the template engine 953 and 1,251,
+#: the prototype stage 827 and 1,057. A little under (1 % and 10 %), so that a new release of a
 #: stage that reads a handful of sentences differently does not fail the suite.
 FLOOR = {("Padatious alone", "en-US"): 930, ("Padatious alone", "fr-FR"): 1238,
          ("prototype alone", "en-US"): 735, ("prototype alone", "fr-FR"): 950}

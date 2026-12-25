@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.2.2 (2026-12-24)
+
+Three spoken questions that a hub's speech recognition wrote differently from the sentences of
+the skill. English only. No new request, no new answer. Not run on a hub: the tests send the
+words the hub wrote to a local core.
+
+On a hub with 0.2.1, linked to a real household, questions were spoken to a Thalovant Mini. Three
+reached no Sonos request:
+
+| Said | Written by the hub | Since 0.2.2 |
+| --- | --- | --- |
+| "Which Sonos speakers do I have?" | "which sonospeakers do I have?" (another skill answered) | the list of rooms |
+| "Skip the song in the office." | "skipped the song in the office." | the next song in the office |
+| "Stop the music in the office." | "stopped music in the office." | the music stops in the office |
+
+- **Fixed: the three sentences above**, as the hub wrote them. "Sonospeakers" is read where
+  "Sonos speakers" is, in "which / what sonospeakers do I have" and "list / find / discover my
+  sonospeakers", and it counts as saying "Sonos". "Skipped" is read where "skip" is and
+  "stopped" where "stop" is, in the lines that name a room: "skipped this / the song / track in
+  {room}", "stopped (the) music in {room}".
+- **"Stopped the music in twenty minutes" is a sleep timer**, as "stop the music in twenty
+  minutes" is, and never a room called "twenty minutes" to stop now.
+- **Without a room** ("skipped the song", "stopped the music") the sentence is read but not
+  published, like "next song" and "stop the music": the skill takes it when a stage hands it
+  over or when no skill's intent matched it. With Music Assistant online and no room, another
+  skill takes it, as with 0.2.1.
+- **"Stopped the movie" is not about music**: the phrases that keep "stop the movie / film /
+  video / episode / show" away from this skill are there for "stopped" too. A length, a sleep
+  timer, a queue, "forward" and "ahead" keep a plain stop or skip away as before.
+- **Somebody who stopped the music is not asking for it.** "I stopped the music", "who skipped
+  the song", "the music stopped" and a sentence that says "ago" are not read as a request: the
+  word lists hold the forms of the lines ("stopped the music"), not the bare past tense, and a
+  subject before the verb keeps the intent away.
+- **Not fixed here: the recognizer.** These forms are a patch for three sentences that were
+  seen. Another tense, another glued word or another language is not read
+  ([suggestion 17](SUGGESTIONS.md#17-teach-the-hubs-speech-recognition-sonos-speakers-and-the-imperative)).
+  A sentence in the past tense that has the form of a line ("stopped the music in the office")
+  is now a request.
+
 ## 0.2.1 (2026-12-24)
 
 Two faults seen with 0.2.0 on a hub linked to a real household. No new sentence, no new request.

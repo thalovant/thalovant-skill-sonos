@@ -471,6 +471,17 @@ HARD: list[Case] = [
           room="Chambre d'amis"),
     _hard("fr-FR", "light.off", "éteins le voyant du Bureau de Zoé", room="Bureau de Zoé"),
     _hard("fr-FR", "queue.next.up", "Quelle est la prochaine chanson dans le Séjour", room="Séjour"),
+    # -- as a hub's speech recognition wrote three spoken questions: "Sonos speakers" in one word,
+    # "skip" and "stop" in the past tense. The first three are its words, the fourth has the
+    # article it dropped.
+    _hard("en-US", "discovery", "which sonospeakers do i have"),
+    _hard("en-US", "next.music", "skipped the song in the office", room="office"),
+    _hard("en-US", "stop.music", "stopped music in the office", room="office"),
+    _hard("en-US", "stop.music", "stopped the music in the office", room="office"),
+    # A length after "stopped" is a sleep timer as it is after "stop", never a room to stop now.
+    _hard("en-US", "sleep.after", "stopped the music in twenty minutes", number=20),
+    _hard("en-US", "sleep.after", "stopped the music in Zoé's Office in 5 minutes", number=5,
+          room="Zoé's Office"),
 ]
 
 

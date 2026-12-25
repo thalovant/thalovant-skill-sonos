@@ -290,6 +290,42 @@ when the owner hands the sentence back and the pipeline gives it to this skill. 
 with a room ("next in {speaker}") are kept there too. See
 [`handed_back/README.md`](thalovant_skill_sonos/handed_back/README.md).
 
+### Sentences as a speech recognizer wrote them
+
+The skill reads text. A hub's speech recognition wrote three spoken English sentences in words
+nobody said, and none was a line of the skill ([the audit](AUDIT.md#version-021)). Since 0.2.2
+those three forms are read, in English only:
+
+| Written | Read as | How |
+| --- | --- | --- |
+| "which sonospeakers do i have", "list my sonospeakers" | "which Sonos speakers do I have", "list my Sonos speakers" | Two lines of `sonos.discovery.intent`; "sonospeakers" is a word of `sonos.discovery.required` and of `SonosKeyword.voc`, so the sentence says "Sonos" and stays with this skill when Music Assistant is online |
+| "skipped the song in the office" | "skip the song in the office" | `(skip \| skipped) (this \| the) (song \| track) (on \| in) {speaker}` in `sonos.next.music.intent`; "skipped the song", "skipped the track", "skipped this song" and "skipped this track" in its `.required` |
+| "stopped music in the office", "stopped the music in the office" | "stop the music in the office" | `(stop \| stopped) (the \| ) music (on \| in) {speaker}` in `sonos.stop.music.intent`; "stopped music" and "stopped the music" in its `.required` |
+| "stopped the music in twenty minutes" | "stop the music in twenty minutes" | `stopped` in the six lines of `sonos.sleep.after.intent` that say "the music". Without them the line above would read a room called "twenty minutes", which its `.blacklist` refuses |
+| "skipped the song", "stopped the music" (no room) | "skip the song", "stop the music" | Read, not published (`handed_back/en-US/`) |
+
+The room has to come from a line: a stage that only names the intent hands over no slot, and the
+request would go out without a room. That is why the forms with a room are lines and not only
+words of a `.required` file.
+
+What keeps a plain stop or skip away holds for these forms: "stopped the movie" (and film,
+video, episode, show) is in `sonos.stop.music.blacklist` beside "stop the movie"; a length, a
+sleep timer, "forward", "ahead" and the queue are words of the lists whatever the verb
+(`test_the_stop_blacklist_holds_for_the_tense_a_recognizer_writes` and the tests beside it in
+[`test/test_gate.py`](test/test_gate.py)).
+
+The `.required` lists hold the forms of the lines, not the bare words "stopped" and "skipped":
+with the bare words, the prototype stage handed "the music stopped" and "why has the music
+stopped" to the skill beside six other skills, and the music was stopped
+([the measurement](AUDIT.md#the-forms-of-022-beside-the-other-skills)). A subject before the verb
+("I stopped", "who skipped", with you, he, she, it, we and they) and the word "ago" are in the
+`.blacklist` lists of stop, next and the timed stop: somebody who stopped the music is not
+asking for it (`test_somebody_who_stopped_or_skipped_is_not_asking_for_it`).
+
+A sentence in the past tense that has the form of one of these lines from end to end is a
+request: "stopped the music in the office" stops it. No other tense, glued word or language is read
+([suggestion 17](SUGGESTIONS.md#17-teach-the-hubs-speech-recognition-sonos-speakers-and-the-imperative)).
+
 ## The request
 
 `connector.ConnectorLink.ask` forwards the utterance as `thalovant.connector.request`:

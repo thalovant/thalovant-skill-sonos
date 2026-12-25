@@ -28,9 +28,14 @@ Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of 
   the other skills.
 - The tests of this repository use a simulated router and a real OpenVoiceOS core with the
   intent stages of a Thalovant hub. None of them reaches a real hub, bridge or speaker. Versions
-  0.1.0 and 0.2.0 were asked questions on a hub linked to a real household; what 0.2.1 changed
-  was not ([what is not proven](AUDIT.md#not-proven),
+  0.1.0, 0.2.0 and 0.2.1 were asked questions on a hub linked to a real household, 0.2.1 also by
+  voice; 0.2.2 was not run on a hub ([what is not proven](AUDIT.md#not-proven),
   [what the real household showed](AUDIT.md#asked-of-a-real-household)).
+- What you say is written by the hub's speech recognition before this skill reads it, and it is
+  not always written as you said it. By voice, on a hub with 0.2.1, "skip the song in the
+  office" was written "skipped the song in the office" and nothing happened. Since 0.2.2 the
+  skill reads three such forms, in English: "sonospeakers" for "Sonos speakers", "skipped" for
+  "skip" and "stopped" for "stop". Any other is not read: say the sentence again.
 - A room is sent as it was said, with the language of the sentence. In a household whose room is
   named "Office", « qu'est-ce qui joue dans le bureau » asks for a room called "bureau". The
   skill holds no table of room words: finding the room is the home bridge's part. Bridge 0.8.1
@@ -106,7 +111,7 @@ Every sentence and the request it becomes: [REFERENCE.md](REFERENCE.md#sentences
 
 ## Install
 
-A version is published when its tag (`v0.2.1`) is made. A Thalovant hub gets
+A version is published when its tag (`v0.2.2`) is made. A Thalovant hub gets
 **Sonos** from the marketplace, or by hand in the hub's skill environment:
 
 ```sh
