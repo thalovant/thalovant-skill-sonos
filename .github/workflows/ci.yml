@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: thalovant/.github/.github/workflows/skill-ci.yml@main
+    uses: thalovant/.github/.github/workflows/skill-ci.yml@38e975bdb3b8712b38263cff7be701367109e8b2 # main
     with:
       python-versions: '["3.11", "3.12", "3.14"]'
       install: "--prerelease=allow -e \".[test]\" pytest-timeout"
