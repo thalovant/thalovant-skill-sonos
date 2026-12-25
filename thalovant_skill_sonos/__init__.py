@@ -43,12 +43,14 @@ import logging
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from string import Formatter
 from typing import Any
 
+from ovos_workshop.skills import ovos as _core
 from thalovant_skillkit.device import LINKED, link_state
 from thalovant_skillkit.safety import speakable
 from thalovant_skillkit.skill import ThalovantFallbackSkill
@@ -446,8 +448,11 @@ ERROR_CODES: dict[str, tuple[str, ...]] = {
 }
 
 #: What a source refuses (`sonos_not_on_this_source`), said by what was asked: the request's
-#: verb and value to the lines tried first. A radio station has no next song and no position to
-#: move in; the key itself does not say which of these was refused, the request does.
+#: verb and value (none for a verb that has no value) to the lines tried first. A radio station
+#: has no next song, no position to move in, no list of what comes next and nothing to repeat;
+#: the key itself does not say which of these was refused, the request does. No line says that
+#: something is playing: the home answers the same for a room that is stopped with a station
+#: loaded. It is the source the room is set to that refuses, and the lines say so.
 NOT_ON_SOURCE: dict[tuple[str, str], tuple[str, str]] = {
     ("playback", "next"): ("sonos.not_on_this_source.skip", "sonos.not_on_this_source.skip.plain"),
     ("playback", "previous"): ("sonos.not_on_this_source.skip",
@@ -455,6 +460,10 @@ NOT_ON_SOURCE: dict[tuple[str, str], tuple[str, str]] = {
     ("seek", "forward"): ("sonos.not_on_this_source.seek", "sonos.not_on_this_source.seek.plain"),
     ("seek", "back"): ("sonos.not_on_this_source.seek", "sonos.not_on_this_source.seek.plain"),
     ("seek", "restart"): ("sonos.not_on_this_source.seek", "sonos.not_on_this_source.seek.plain"),
+    ("queue_next_up", ""): ("sonos.not_on_this_source.next_up",
+                            "sonos.not_on_this_source.next_up.plain"),
+    ("repeat", "one"): ("sonos.not_on_this_source.repeat", "sonos.not_on_this_source.repeat.plain"),
+    ("repeat", "all"): ("sonos.not_on_this_source.repeat", "sonos.not_on_this_source.repeat.plain"),
 }
 
 #: The router's own errors (`origin: "hub"`): the request produced no answer at home.
@@ -563,6 +572,19 @@ def spoken_list(names: list[str], lang: str) -> str:
     return ", ".join(names)
 
 
+def registered_line(counts: dict[str, int], intents: int) -> str:
+    """The one line a hub's log gets about the languages the skill has sentences in.
+
+    `counts` maps each language of the hub to the number of intents registered for it.
+    """
+    have = sorted(lang for lang, count in counts.items() if count)
+    without = sorted(lang for lang, count in counts.items() if not count)
+    parts = [f"{lang} ({counts[lang]} of {intents}{' intents' if place == 0 else ''})"
+             for place, lang in enumerate(have)]
+    line = "sonos: sentences registered for " + (", ".join(parts) if parts else "no language of this hub")
+    return line + (f"; none for {', '.join(without)}" if without else "")
+
+
 class SonosSkill(ThalovantFallbackSkill):
     """Voice control of a household's Sonos through the hub's home router."""
 
@@ -579,15 +601,82 @@ class SonosSkill(ThalovantFallbackSkill):
         self._phrase_files: dict[tuple[str, str, str], tuple[str, ...]] = {}
         #: The clock time before which the core is not asked who else would take a sentence.
         self._probe_rest = 0.0
+        #: The languages one registration is made for, on the thread that makes it (`_only`).
+        self._registering = threading.local()
         super().__init__(*args, **kwargs)
 
+    @property
+    def native_langs(self) -> list[str]:
+        """The hub's languages; during one registration, those that have the file (`_only`)."""
+        narrowed = getattr(getattr(self, "_registering", None), "langs", None)
+        return list(narrowed) if narrowed is not None else super().native_langs
+
+    @contextmanager
+    def _only(self, langs: list[str]) -> Iterator[None]:
+        """Make the core register what is registered inside for `langs` and no other language.
+
+        The core registers a file for every language of the hub: it writes an error for a
+        language the skill has no locale for and a warning for a file that holds comments only.
+        Both are true of every hub that runs a language nobody wrote the sentences in, for
+        every intent, at every load. Only the thread that registers sees the shorter list.
+        """
+        self._registering.langs = list(langs)
+        try:
+            yield
+        finally:
+            self._registering.langs = None
+
+    def _langs_with(self, kind: str, name: str) -> list[str] | None:
+        """The hub's languages whose locale holds the file `name` with at least one line.
+
+        Found and read the way the core does when it registers the file, so that a language is
+        left out here exactly when the core would have had nothing to register for it. None
+        when the core's reader is not where this was written for: the file is then registered
+        for every language, as the core does by itself.
+        """
+        find, read = getattr(_core, "ResourceFile", None), getattr(_core, "read_resource_file", None)
+        if find is None or read is None:
+            return None
+        found = []
+        for lang in self.native_langs:
+            try:
+                path = find(getattr(self.load_lang(self.res_dir, lang).types, kind), name).file_path
+                if path is not None and any(isinstance(line, str) and line.strip()
+                                            for line in read(Path(str(path)))):
+                    found.append(lang)
+            except Exception:
+                LOG.debug("sonos: could not read %s for %s", name, lang, exc_info=True)
+                return None
+        return found
+
     def initialize(self) -> None:
-        """Listen for the router's answers, then register the fallback and every intent file."""
+        """Listen for the router's answers, then register the fallback and every intent file.
+
+        An intent is registered for the languages that have a sentence for it, and one line
+        says which those are.
+        """
         super().initialize()
         self.link()
+        counts = dict.fromkeys(self.native_langs, 0)
         for name in INTENTS:
-            self.register_intent_file(name, self._handler(name))
-        self.register_entity_file("service.entity")
+            langs = self._langs_with("intent", name)
+            if langs is None:
+                self.register_intent_file(name, self._handler(name))
+                continue
+            for lang in langs:
+                counts[lang] += 1
+            if langs:
+                with self._only(langs):
+                    self.register_intent_file(name, self._handler(name))
+            else:
+                LOG.debug("sonos: no language of this hub has a sentence for %s", name)
+        langs = self._langs_with("entity", "service")
+        if langs is None:
+            self.register_entity_file("service.entity")
+        elif langs:
+            with self._only(langs):
+                self.register_entity_file("service.entity")
+        self.log.info(registered_line(counts, len(INTENTS)))
 
     def shutdown(self) -> None:
         """Stop listening and release the requests still waiting."""
@@ -1126,4 +1215,4 @@ class SonosSkill(ThalovantFallbackSkill):
 __all__ = ["ANSWERS", "ERROR_CODES", "FORMS", "HUB_DIALOGS", "INTENTS", "NOT_FOUND",
            "NOT_ON_SOURCE", "PROBE",
            "PROBE_REPLY", "PROBE_STAGES", "Intent", "Said", "SonosSkill", "__version__", "outside",
-           "spoken_list"]
+           "registered_line", "spoken_list"]

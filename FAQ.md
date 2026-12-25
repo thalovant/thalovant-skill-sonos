@@ -69,10 +69,20 @@ screen, and this skill hands it back. Say "skip forward 30 seconds in the kitche
 
 ## "Skip the song" on a radio answered that it can't be skipped.
 
-A radio station has no next song and no position to move in, and the speaker says so before
-anything is sent. The same answer comes for a jump forward or back; for shuffle, repeat or
-crossfade on a source that does not take them the answer is "What is playing in … does not allow
-that." Pause and stop work on a radio.
+A radio station has no next song, no position to move in, no list of what comes next and
+nothing to repeat, and the speaker says so before anything is sent. The answer names what was
+asked: "Office is set to a source that has no next or previous song, such as a radio station."
+For shuffle or crossfade it is "… a source that does not allow that …". You hear the same when
+the room is stopped with the station still loaded: it is the source the room is set to that
+refuses, whether it plays or not. Pause and stop work on a radio.
+
+## The hub's log says "sentences registered for …; none for hi-IN".
+
+That line is written once when the skill loads. It names each language of the hub the skill has
+sentences in, with the number of intents that can be said in it out of 69, and the languages of
+the hub it has none in. English and French have all 69; the 14 other locales have the 35 of
+version 0.1.0; a language without a locale folder (Hindi) has none. Until 0.2.1 the same was
+written as one warning or error per intent and language, 344 lines on a hub with ten languages.
 
 ## « Dans le bureau » did not find my room named "Office".
 

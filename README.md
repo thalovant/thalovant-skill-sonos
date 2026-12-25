@@ -27,9 +27,9 @@ Not commissioned or supported by Sonos, Inc. Sonos is a registered trademark of 
   Sonos connector switched on. Without both, the skill stays silent and leaves every sentence to
   the other skills.
 - The tests of this repository use a simulated router and a real OpenVoiceOS core with the
-  intent stages of a Thalovant hub. None of them reaches a real hub, bridge or speaker. Version
-  0.1.0 was asked 25 questions on a hub linked to a real household; what 0.2.0 added has not
-  reached a real speaker ([what is not proven](AUDIT.md#not-proven),
+  intent stages of a Thalovant hub. None of them reaches a real hub, bridge or speaker. Versions
+  0.1.0 and 0.2.0 were asked questions on a hub linked to a real household; what 0.2.1 changed
+  was not ([what is not proven](AUDIT.md#not-proven),
   [what the real household showed](AUDIT.md#asked-of-a-real-household)).
 - A room is sent as it was said, with the language of the sentence. In a household whose room is
   named "Office", « qu'est-ce qui joue dans le bureau » asks for a room called "bureau". The
@@ -106,7 +106,7 @@ Every sentence and the request it becomes: [REFERENCE.md](REFERENCE.md#sentences
 
 ## Install
 
-A version is published when its tag (`v0.2.0`) is made. A Thalovant hub gets
+A version is published when its tag (`v0.2.1`) is made. A Thalovant hub gets
 **Sonos** from the marketplace, or by hand in the hub's skill environment:
 
 ```sh

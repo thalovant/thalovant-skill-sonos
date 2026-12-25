@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.1 (2026-12-24)
+
+Two faults seen with 0.2.0 on a hub linked to a real household. No new sentence, no new request.
+
+- **Fixed: 344 lines in the hub's log each time the skill loaded.** The core registers every
+  intent file for every language of the hub. It wrote a warning for each intent file that holds
+  comments only ("not registering template … it has no valid samples": 274 on that hub, where 8
+  languages lack the 34 intents of 0.2.0) and an error for each file of a language the skill has
+  no locale for ("Unable to find …": 70 for Hindi). An intent is now registered for the languages that have a
+  sentence for it, and one line says which: "sonos: sentences registered for de-DE (35 of 69
+  intents), en-US (69 of 69), fr-FR (69 of 69); none for hi-IN". What a language can be asked
+  did not change.
+- **Fixed: "What is playing in Office does not allow that." for a room where nothing played.**
+  The home gives the same answer (`sonos_not_on_this_source`) for a room that plays a radio
+  station and for one that is stopped with the station loaded, and the skill cannot know which.
+  The lines now name the source the room is set to: "Office is set to a source that does not
+  allow that, such as a radio station." Asking what plays next and asking to repeat have their
+  own line, as skipping and jumping had: "… a source that has no list of what comes next …",
+  "… a source that can't be repeated …". English and French; the 14 other locales say the
+  English lines, as before.
+
 ## 0.2.0 (2026-12-24)
 
 The new requests need a hub router and a home bridge that know connector specification 0.9.0.

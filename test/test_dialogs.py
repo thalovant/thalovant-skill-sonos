@@ -6,6 +6,7 @@ answer may be spoken as a dialog's name or with a hole in it, in any of the 16 l
 from __future__ import annotations
 
 import json
+import re
 import string
 from pathlib import Path
 
@@ -280,7 +281,8 @@ EXACT = [
     ("en-US", "sonos_battery", {"player": "Séjour", "percent": 101},
      {"Sonos could not do that. Please try again."}),
     ("en-US", "sonos_battery_charging", {"player": "Séjour"}, {"The battery is charging."}),
-    ("en-US", "sonos_not_on_this_source", {"player": "Séjour"}, {"What is playing in Séjour does not allow that."}),
+    ("en-US", "sonos_not_on_this_source", {"player": "Séjour"},
+     {"Séjour is set to a source that does not allow that, such as a radio station."}),
     ("fr-FR", "sonos_fixed_volume", {"player": "Séjour"},
      {"Le volume de Séjour est fixe : impossible de le changer."}),
     ("en-US", "sonos_no_subwoofer", {}, {"That speaker has no subwoofer."}),
@@ -556,7 +558,7 @@ def test_an_untranslated_line_is_the_current_english_one(lang) -> None:
                 encoding="utf-8").splitlines()
         else:
             assert not any(line.startswith("#") for line in lines), path
-    assert marked == 136
+    assert marked == 140
 
 
 @pytest.mark.parametrize("lang", LOCALES)
@@ -579,28 +581,72 @@ def test_no_answer_of_the_home_is_said_as_a_general_failure(house, lang) -> None
 @pytest.mark.parametrize(("lang", "act", "data", "expected"), [
     # Asked of a real radio with 0.1.0: "Your Sonos can't do that."
     ("en-US", verbs.playback("next", "Bureau"), {"player": "Bureau"},
-     "What is playing in Bureau can't be skipped, as with a radio station."),
+     "Bureau is set to a source that has no next or previous song, such as a radio station."),
     ("en-US", verbs.playback("next", "Bureau"), {},
-     "What is playing in Bureau can't be skipped, as with a radio station."),
+     "Bureau is set to a source that has no next or previous song, such as a radio station."),
     ("en-US", verbs.playback("previous", None), {},
-     "What is playing can't be skipped, as with a radio station."),
+     "That speaker is set to a source that has no next or previous song, such as a radio station."),
     ("fr-FR", verbs.playback("next", "Bureau"), {"player": "Bureau"},
-     "On ne peut pas changer de chanson avec ce qui joue sur Bureau, comme pour une station de radio."),
+     "La source choisie sur Bureau n'a pas de chanson suivante ni précédente : "
+     "c'est le cas d'une station de radio, par exemple."),
     ("fr-FR", verbs.seek("forward", None, 30), {},
-     "On ne peut pas avancer ni reculer dans ce qui joue en ce moment, comme pour une station de radio."),
+     "On ne peut pas avancer ni reculer dans la source choisie sur cette enceinte : "
+     "c'est le cas d'une station de radio, par exemple."),
     ("en-US", verbs.seek("restart", "Bureau"), {"player": "Bureau"},
-     "What is playing in Bureau can't be moved forward or back, as with a radio station."),
-    ("en-US", verbs.shuffle(True, "Bureau"), {"player": "Bureau"},
-     "What is playing in Bureau does not allow that."),
-    ("en-US", verbs.sound_option("crossfade", True, None), {}, "What is playing does not allow that."),
+     "Bureau is set to a source you can't move forward or back in, such as a radio station."),
+    # Asked of a real room that was stopped with a station loaded, and of one that played it, with
+    # 0.2.0: "What is playing in Office does not allow that."
+    ("en-US", verbs.queue_next_up("Bureau"), {"player": "Bureau"},
+     "Bureau is set to a source that has no list of what comes next, such as a radio station."),
+    ("en-US", verbs.queue_next_up(None), {},
+     "That speaker is set to a source that has no list of what comes next, such as a radio station."),
+    ("fr-FR", verbs.queue_next_up("Bureau"), {"player": "Bureau"},
+     "La source choisie sur Bureau n'a pas de liste de ce qui vient ensuite : "
+     "c'est le cas d'une station de radio, par exemple."),
+    ("en-US", verbs.repeat("one", "Bureau"), {"player": "Bureau"},
+     "Bureau is set to a source that can't be repeated, such as a radio station."),
+    ("en-US", verbs.repeat("all", None), {},
+     "That speaker is set to a source that can't be repeated, such as a radio station."),
+    ("fr-FR", verbs.repeat("one", "Bureau"), {"player": "Bureau"},
+     "La source choisie sur Bureau ne peut pas être répétée : "
+     "c'est le cas d'une station de radio, par exemple."),
+    # What has no line of its own is said by the general one, which names the source too.
+    ("en-US", verbs.sound_option("crossfade", True, "Bureau"), {"player": "Bureau"},
+     "Bureau is set to a source that does not allow that, such as a radio station."),
+    ("en-US", verbs.shuffle(True, None), {},
+     "That speaker is set to a source that does not allow that, such as a radio station."),
+    ("en-US", verbs.repeat("off", "Bureau"), {"player": "Bureau"},
+     "Bureau is set to a source that does not allow that, such as a radio station."),
+    ("fr-FR", verbs.sound_option("crossfade", True, "Bureau"), {"player": "Bureau"},
+     "La source choisie sur Bureau ne permet pas ça : c'est le cas d'une station de radio, par exemple."),
+    ("fr-FR", verbs.shuffle(True, None), {},
+     "La source choisie sur cette enceinte ne permet pas ça : "
+     "c'est le cas d'une station de radio, par exemple."),
+    # The 14 other locales say the English line.
     ("de-DE", verbs.playback("next", "Bureau"), {"player": "Bureau"},
-     "What is playing in Bureau can't be skipped, as with a radio station."),
-    ("de-DE", verbs.playback("next", None), {}, "What is playing can't be skipped, as with a radio station."),
+     "Bureau is set to a source that has no next or previous song, such as a radio station."),
+    ("de-DE", verbs.queue_next_up(None), {},
+     "That speaker is set to a source that has no list of what comes next, such as a radio station."),
 ])
 def test_what_the_source_refuses_is_said_by_what_was_asked(house, lang, act, data, expected) -> None:
     body = answer("sonos_not_on_this_source", "error", "unsupported", **data)
     assert not house.skill.speak_answer(said("…", lang=lang), act, body, lang)
     assert house.spoken() == [expected]
+
+
+@pytest.mark.parametrize("lang", LOCALES)
+def test_no_line_about_a_source_says_that_something_is_playing(lang) -> None:
+    """The home answers `sonos_not_on_this_source` for a room that is stopped with a radio station
+    loaded as it does for one that plays it. The skill cannot know which: no line may say
+    "what is playing". Each names the source the room is set to instead."""
+    paths = sorted((LOCALE / lang / "dialog").glob("sonos.not_on_this_source*.dialog"))
+    assert len(paths) == 10
+    for path in paths:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("#"):
+                continue
+            assert not re.search(r"\b(playing|plays|joue|jouée?)\b", line.lower()), path
+            assert "source" in line.lower(), path
 
 
 def test_english_and_french_have_no_borrowed_line() -> None:

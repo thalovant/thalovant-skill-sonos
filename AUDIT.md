@@ -6,17 +6,22 @@ file, not struck through.
 
 ## Not proven
 
-- **No test of this repository reaches a real home, and 0.2.0 has not been in one.** Every test
+- **No test of this repository reaches a real home, and 0.2.1 has not been in one.** Every test
   speaks to a simulated router ([`test/house.py`](test/house.py)). The bridge's side of the
   `sonos` connector, the real router's timing, and a real speaker were not part of any run here.
-  Version 0.1.0 was asked 25 questions in a real household
-  ([below](#asked-of-a-real-household)); what 0.2.0 added was not: no bridge has answered a
-  `sleep_timer`, `seek`, `tone`, `sound_option`, `device_option`, `queue_next_up`,
-  `queue_clear`, `line_in`, `battery` or `transfer` this skill sent, and the three changes made
-  after that run are proven by tests only. Their shape is checked against a copy of the connector specification 0.9.0's argument
-  rules written by hand in [`verbs.py`](thalovant_skill_sonos/verbs.py), not against the
-  specification's own vectors: the skill does not depend on that package
+  Versions 0.1.0 and 0.2.0 were asked questions in a real household
+  ([below](#asked-of-a-real-household)). Of the 0.2.0 run this file holds the two faults that
+  led to 0.2.1 and nothing else: which of `sleep_timer`, `seek`, `tone`, `device_option`,
+  `queue_clear`, `line_in`, `battery` and `transfer` a bridge has answered is not recorded here.
+  The two changes of 0.2.1 are proven by tests only: no hub has loaded it, and no room has been
+  asked again. The shape of a request is checked against a copy of the connector specification
+  0.9.0's argument rules written by hand in [`verbs.py`](thalovant_skill_sonos/verbs.py), not
+  against the specification's own vectors: the skill does not depend on that package
   ([suggestion 1](SUGGESTIONS.md#1-test-against-a-real-hub-bridge-and-speaker)).
+- **The languages a hub's log line names were read in a test core, not on a hub.** The line of
+  0.2.1 was read with English, French, German and Hindi
+  ([`test/test_loading.py`](test/test_loading.py)). The hub that showed the fault runs eleven
+  languages; the other seven were not loaded here.
 - **The question to the core was asked on an in-process bus only.**
   `SonosSkill._wanted_elsewhere` sends `intent.service.intent.get` and waits one second for the
   reply. The tests run it against a real core of the hub's version
@@ -60,6 +65,16 @@ is playing, a volume set and turned up (the household limits its volume, and the
 level that was reached), mute and unmute, stop, a radio station (4.5 s until the answer), pause
 and resume. The median was 0.5 s from the question to the answer through the hub.
 
+### Version 0.2.0
+
+Version 0.2.0 was installed on the same hub on 2026-12-24 and asked questions in the same
+household. Two faults of that run are recorded here; they are what 0.2.1 changes.
+
+| Seen | Cause | In 0.2.1 |
+| --- | --- | --- |
+| 344 lines in the hub's log each time the skill loaded: 274 warnings "not registering template … it has no valid samples" and 70 errors "Unable to find …" | The hub runs eleven languages. The core registers every intent file for each of them: 8 of those languages have a locale whose 34 intent files for what 0.2.0 added hold comments only, and Hindi has no locale at all (69 intents and the service list). 0.1.0 already wrote 36 such errors | An intent is registered for the languages that have a sentence for it (`SonosSkill._langs_with`, `_only`), and one line says which (`registered_line`). [`test/test_loading.py`](test/test_loading.py) loads the skill in a real core with German and Hindi among its languages and reads the log |
+| "Turn on the crossfade in the office" and "what is playing next in the office", asked of a room that was stopped with a radio station loaded, and "repeat this song in the office" while the station played: "What is playing in Office does not allow that." | The home answers `sonos_not_on_this_source` in both states, and the skill cannot know whether anything is audible. The line presumed it was | The lines name the source the room is set to, and "what plays next" and repeat have their own (`NOT_ON_SOURCE`; `test_what_the_source_refuses_is_said_by_what_was_asked`, `test_no_line_about_a_source_says_that_something_is_playing` in [`test/test_dialogs.py`](test/test_dialogs.py)) |
+
 ## Known issues
 
 1. **A sentence the words do not settle sends a wrong request first.** "Play the song Stand by Me
@@ -97,11 +112,10 @@ and resume. The median was 0.5 s from the question to the answer through the hub
    (`test_every_intent_file_exists_in_every_locale_and_nothing_else_does` in
    [`test/test_contract.py`](test/test_contract.py),
    `test_an_intent_without_sentences_in_a_language_is_a_file_that_says_so` in
-   [`test/test_lines.py`](test/test_lines.py)). When the skill starts, the core writes one
-   warning for each such intent file and loaded language ("not registering template … it has no
-   valid samples") and registers nothing for it
-   ([suggestion 10](SUGGESTIONS.md#10-let-a-locale-leave-an-intent-out)).
-9. **136 dialogs are English in the 14 other locales**, and 14 say only that something failed
+   [`test/test_lines.py`](test/test_lines.py)). Since 0.2.1 such a file is not handed to the
+   core for that language, and one line of the hub's log says how many intents each language
+   has ([suggestion 10](SUGGESTIONS.md#10-let-a-locale-leave-an-intent-out)).
+9. **140 dialogs are English in the 14 other locales**, and 14 say only that something failed
    ([the list](REFERENCE.md#languages)).
 10. **"All rooms" is sent as a room.** "Stop the music in all rooms" and « arrête la musique dans
     toutes les pièces » ask the home for a speaker of that name
@@ -558,8 +572,28 @@ to group and is kept away since (`sonos.group.blacklist`).
 ## What was run
 
 All on one laptop, 2026-12-24, one pytest process at a time. No test was skipped in any run
-(the hubs' encoder was downloaded). These are the runs of 0.2.0; the runs of 0.1.0 are in its
-[maintenance report](MAINTENANCE_REPORT.md#2026-12-24-version-010-the-first-release).
+(the hubs' encoder was downloaded).
+
+For 0.2.1:
+
+| What | With | Result |
+| --- | --- | --- |
+| `pytest` (whole suite), once | Python 3.12, current releases: thalovant-skillkit 0.44.0, ovos-core 3.8.1a1, ovos-padatious 2.3.9a1, ovos-m2v-pipeline 0.38.2a2, ovos-workshop 9.10.23a1 | 4,063 passed, 1 failed in 599 s. The failure was `test_a_language_has_an_intent_when_its_file_holds_a_sentence`, new in [`test/test_loading.py`](test/test_loading.py): it read the languages of the session's shared skill, which depend on what ran before. The test was corrected; the whole suite was not run again |
+| `pytest test/test_gate.py test/test_loading.py`, the order of that failure, after the correction | the same | 250 passed in 48 s |
+| `pytest test/test_loading.py` | Python 3.14, the hub's versions: thalovant-skillkit 0.43.1, ovos-core 3.7.5a1, ovos-padatious 2.3.2a1, ovos-workshop 9.10.1a1 | 15 passed in 70 s. Before the change, the same core wrote the warnings and the errors of [the table above](#version-020) |
+| `pytest test/test_dialogs.py test/test_loading.py test/test_contract.py` | Python 3.12, thalovant-skillkit 0.41.0, the lowest version `pyproject.toml` allows | 3,248 passed in 47 s |
+| `ruff check .` | | clean |
+| `thalovant-skillkit check --no-fleet` | | ok: the skill keeps its contracts |
+| `thalovant-skillkit check --fleet-only` | the fleet's public sentence index | ok: no sentence here is another skill's; 1,797 notes, as for 0.2.0 |
+| `thalovant-skillkit check-artifacts` | the 0.2.1 wheel and source archive | ok |
+| `.github/scripts/check_installed.py` | the 0.2.1 wheel, installed in a clean environment outside the checkout | 792 passed in 91 s |
+
+Not run for 0.2.1: the whole suite after the test's correction and on Python 3.11 and 3.14 (the
+checks of the pull request on GitHub run it on 3.11, 3.12 and 3.14); the parsing bench on the
+hub's versions (no sentence changed; the numbers of [Parsing](#parsing) are those of 0.2.0);
+`twine check`, which the release workflow runs when a version is tagged.
+
+For 0.2.0:
 
 | What | With | Result |
 | --- | --- | --- |
