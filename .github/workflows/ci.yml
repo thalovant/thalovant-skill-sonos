@@ -1,0 +1,29 @@
+# This skill's checks run in the workflow every Thalovant skill shares:
+# https://github.com/thalovant/.github/blob/main/docs/ci.md
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+# A newer commit replaces the run of the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: thalovant/.github/.github/workflows/skill-ci.yml@main
+    with:
+      python-versions: '["3.11", "3.12", "3.14"]'
+      install: "--prerelease=allow -e \".[test]\" pytest-timeout"
+      test-command: "python -m pytest -q --timeout=900"
+      skillkit: "thalovant-skillkit>=0.41.0"
+      timeout-minutes: 45
