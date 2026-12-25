@@ -52,7 +52,7 @@ do, and what it would change. None is done.
   works on the request, but the word list is what keeps a stage's far guess away.
 - **Impact.** The same requests in every language the skill ships.
 
-## 5. Translate the 136 English lines of the 14 other locales
+## 5. Translate the 140 English lines of the 14 other locales
 
 - **Problem.** The short confirmations ("Paused.", "Night sound is on for …") and every answer
   0.2.0 added are English in 14 locales, and 14 failure lines say only that something failed
@@ -105,12 +105,14 @@ do, and what it would change. None is done.
 
 - **Problem.** The kit's locale check wants every locale to carry every file of `en-US`, with the
   same slots. A request that has sentences in two languages therefore needs 14 files that hold
-  only comments, per intent (476 here), and the core writes one warning per such file and loaded
-  language when the skill starts.
+  only comments, per intent (476 here). Until 0.2.1 the core wrote one warning per such file and
+  loaded language when the skill started; the skill now leaves those languages out of the
+  registration itself (`SonosSkill._langs_with`), which every skill with such files would have
+  to repeat.
 - **Proposal.** `supported.json` names, per locale, the intents it has; the check compares slots
   only for those.
-- **Impact.** No empty files, no warnings at start, and a reader of a locale folder sees what the
-  language can say.
+- **Impact.** No empty files, no code per skill to keep the log quiet, and a reader of a locale
+  folder sees what the language can say.
 
 ## 11. A request for every room at once
 
@@ -139,7 +141,9 @@ do, and what it would change. None is done.
   verbs, two articles, three names for the timer, two prepositions, and each form again with
   "Sonos". The template engine is trained on every one of them at each start of the skill, and
   the suite sends each through a real core. How long a hub takes to load the skill was not
-  measured.
+  measured. In the test core of [`test/test_loading.py`](test/test_loading.py), with this skill
+  alone and four languages, the template engine said it had compiled every language 62 to 69 s
+  after the start, on a laptop that ran nothing else heavy.
 - **Proposal.** Measure the load time on a hub. If it matters, keep one wording per line where
   the template engine reads the others anyway, and check with `python test/parsing.py` that
   every hard case still ends right.
@@ -155,3 +159,24 @@ do, and what it would change. None is done.
   has that name (the second request the skill already knows how to send). For the second, the
   Media skill would hand back a jump that names a room it has no screen in.
 - **Impact.** A handful of sentences.
+
+## 15. Answer "nothing is playing" when a stopped room is asked what plays next
+
+- **Problem.** A room that is stopped with a radio station loaded answers "what is playing next"
+  with `sonos_not_on_this_source`, as it does while the station plays. Since 0.2.1 the skill says
+  "Office is set to a source that has no list of what comes next, such as a radio station.",
+  which is true in both states, but a person who hears silence expects "nothing is playing".
+- **Proposal.** In the home bridge, `queue_next_up` on a room that is not playing answers
+  `music_nothing_playing`, a key the connector already has and this skill already says. Nothing
+  changes here.
+- **Impact.** The shorter and more expected answer for a stopped room.
+
+## 16. Sentences in Hindi
+
+- **Problem.** A hub that runs Hindi has no sentence of this skill in it: there is no `hi-IN`
+  locale. The hub's log says so once at load ("none for hi-IN"). A person who speaks Hindi to
+  that hub cannot ask for anything of this skill.
+- **Proposal.** A person who speaks Hindi writes the locale: the 69 intent files, the dialogs,
+  the word "Sonos" and the word lists (suggestions 4 to 6 say what each needs). The locale then
+  goes into `supported.json`.
+- **Impact.** One more language of the hubs.

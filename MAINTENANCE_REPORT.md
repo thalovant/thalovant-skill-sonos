@@ -1,5 +1,76 @@
 # Maintenance report
 
+## 2026-12-24: version 0.2.1, a quiet load and source lines that hold for a stopped room
+
+### What changed
+
+| Area | Change | Why |
+| --- | --- | --- |
+| Loading | `SonosSkill.initialize` registers an intent for the languages of the hub that have a sentence for it: `_langs_with` finds and reads the file as the core does, `_only` narrows `native_langs` on the registering thread for one registration. `registered_line` is written once at info level | On a hub with eleven languages 0.2.0 wrote 274 warnings and 70 errors at each load: one per intent file that holds comments only, one per file of a language without a locale |
+| Answers | The six lines of `sonos_not_on_this_source` name the source the room is set to and no longer say that something is playing; `NOT_ON_SOURCE` has a line for "what plays next" and one for repeat (4 new dialogs per locale) | A room that was stopped with a radio station loaded answered "What is playing in Office does not allow that." |
+| Other locales | The 10 source lines are the English ones under the marker, as the 6 were: 140 English lines per locale | The rule those locales already follow |
+| Tests | `test/test_loading.py`: the skill in a real core with English, French, German and Hindi, the log read; `test_no_line_about_a_source_says_that_something_is_playing` and 19 cases of `test_what_the_source_refuses_is_said_by_what_was_asked` in `test/test_dialogs.py` | |
+| Version | `0.2.1` | |
+
+### Decisions
+
+- **The language list is narrowed in the skill, not in the kit or the core.** The hubs run a kit
+  that has no hook for it. The core's `register_intent_file` reads `native_langs` once per call;
+  an overridden property gives it the languages that have the file while that call runs, on that
+  thread only. The alternative, calling the core's `register_template` per language, would copy
+  what the core does around it (blacklists, required words, word lists) and drift from it.
+- **The core's own reader decides whether a file has a sentence** (`ResourceFile`,
+  `read_resource_file`, taken from the module that registers). If a later core keeps them
+  elsewhere, `_langs_with` returns nothing to filter by and every file is registered for every
+  language, as before: a noisy log, not a skill that fails to load.
+- **No logger is silenced.** A warning the core writes about a file that has sentences is still
+  written.
+- **Repeat off, shuffle and crossfade keep the general line.** "A source that can't be repeated"
+  is not what was asked by "turn off repeat".
+
+Not done, and why:
+
+- **No sentence in Hindi or in the 14 other locales** for what 0.2.0 added: nobody who speaks
+  them wrote one ([suggestions 4 and 16](SUGGESTIONS.md)).
+- **The comment-only files stay**: the kit's locale check wants them
+  ([suggestion 10](SUGGESTIONS.md#10-let-a-locale-leave-an-intent-out)).
+- **No answer "nothing is playing" for a stopped room**: the home decides the key
+  ([suggestion 15](SUGGESTIONS.md#15-answer-nothing-is-playing-when-a-stopped-room-is-asked-what-plays-next)).
+- **No measurement beside the other skills was repeated**: no sentence changed.
+
+### Verification
+
+The whole suite was run once, on Python 3.12 with the current releases: 4,063 passed and 1
+failed in 599 s. The failure was a new test of `test/test_loading.py`, not the skill: it read
+the languages of the session's shared skill, which depend on the tests that ran before it. The
+test now gives its own languages. After that correction the whole suite was not run again; these
+were:
+
+- `test/test_gate.py` then `test/test_loading.py`, the order in which the test had failed, on
+  Python 3.12 with the current releases: 250 passed;
+- `test/test_loading.py` alone on Python 3.14 with a hub's package versions: 15 passed in 70 s;
+- `test/test_dialogs.py`, `test/test_loading.py` and `test/test_contract.py` on
+  thalovant-skillkit 0.41.0, the lowest version allowed: 3,248 passed.
+
+`ruff check .`, `thalovant-skillkit check --no-fleet` and `--fleet-only` passed; the wheel and
+the source archive build as `0.2.1` and pass `check-artifacts`; the wheel, installed alone,
+passed its 792 tests. The pull request's checks run the whole suite, 4,064 tests, on Python
+3.11, 3.12 and 3.14.
+
+Not run for 0.2.1: the parsing bench on a hub's package versions (no sentence changed) and
+`twine check`. Not verified: 0.2.1 on a hub, and the lines in a
+real household ([AUDIT.md](AUDIT.md#not-proven)).
+
+### Transparency report
+
+- **AI model**: Claude Fable 5.2 (Anthropic), working as a coding agent.
+- **Actions taken**: wrote the change to `initialize`, the dialogs in English and French, the
+  tests and these documents; copied the English lines into the 14 other locales with a script;
+  ran the tests named above on one laptop.
+- **Oversight**: asked for by the coordinating agent session, which measured both faults on a
+  hub with 0.2.0 and gave the counts; this change is a pull request a person reviews. No
+  speaker, bridge or hub was used. Nothing was tagged or published by the agent.
+
 ## 2026-12-24: version 0.2.0, the second round of requests
 
 ### What changed

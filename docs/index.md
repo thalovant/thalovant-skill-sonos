@@ -32,4 +32,8 @@ control on the same network, use the original skill,
   lists that keep an intent away from a sentence.
 - [`test/parsing.py`](../test/parsing.py): the parsing cases, the stages of a hub, and the bench
   that `test/test_parsing.py` and `python test/parsing.py` run.
+- `SonosSkill.initialize`, `_langs_with` and `_only` in `__init__.py`: an intent is registered
+  for the languages of the hub that have a sentence for it, and `registered_line` is the one
+  line the hub's log gets about it. [`test/test_loading.py`](../test/test_loading.py) loads the
+  skill in a real core with a language that lacks sentences and one that has no locale.
 - [`test/house.py`](../test/house.py): the simulated router the tests speak to.

@@ -28,7 +28,7 @@ def test_the_identity_is_the_one_the_hub_expects() -> None:
     assert project["authors"] == [{"name": "Thalovant", "email": "support@thalovant.com"}]
     assert project["entry-points"]["opm.skill"] == {
         "thalovant-skill-sonos.thalovant": "thalovant_skill_sonos:SonosSkill"}
-    assert thalovant_skill_sonos.__version__ == "0.2.0"
+    assert thalovant_skill_sonos.__version__ == "0.2.1"
     assert json.loads((ROOT / "skill.json").read_text())["skill_id"] == "thalovant-skill-sonos.thalovant"
     assert (ROOT / "skill.json").read_text() == (PACKAGE / "skill.json").read_text()
 
