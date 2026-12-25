@@ -21,18 +21,20 @@ in each section. A fixed issue is deleted from this file, not struck through.
     (`test_a_bus_that_is_not_connected_is_a_hub_out_of_reach_and_nothing_is_sent`).
   - How often four requests wait at once on a hub (the link's cap,
     [known issue 6](#known-issues)) was not measured.
-- **No test of this repository reaches a real home, and 0.2.2 has not been on a hub.** Every test
+- **No test of this repository reaches a real home, and 0.3.0 has not been on a hub.** Every test
   speaks to a simulated router ([`test/house.py`](test/house.py)). The bridge's side of the
   `sonos` connector, the real router's timing, and a real speaker were not part of any run here.
-  Versions 0.1.0, 0.2.0 and 0.2.1 were asked questions in a real household
+  Versions 0.1.0, 0.2.0, 0.2.1 and 0.2.2 were asked questions in a real household
   ([below](#asked-of-a-real-household)). Of the 0.2.0 run this file holds the two faults that
   led to 0.2.1 and nothing else: which of `sleep_timer`, `seek`, `tone`, `device_option`,
   `queue_clear`, `line_in`, `battery` and `transfer` a bridge has answered is not recorded here.
   Of the 0.2.1 run it holds the counts and the three sentences that led to 0.2.2: whether the
   hub's log showed the one line at load, and whether a stopped room was asked again, is not
-  recorded here. What 0.2.2 changes is proven by tests only: the words the hub wrote were typed
-  to a local core. No hub has loaded 0.2.2, no clip was spoken to it, and no speaker skipped or
-  stopped because of it. The shape of a request is checked against a copy of the connector specification
+  recorded here. 0.2.2 was loaded by one production hub on 2026-12-25: its load log had no warning
+  of the skill's, the three sentences a hub had written in another tense were typed (12 of 12
+  questions right; "who stopped the music in the office" sent nothing), then six questions were
+  spoken to a real device (6 of 6 right, one of them heard as "stopped the music in the office",
+  which stopped the room). The run's log is kept outside this repository. The shape of a request is checked against a copy of the connector specification
   0.9.0's argument rules written by hand in [`verbs.py`](thalovant_skill_sonos/verbs.py), not
   against the specification's own vectors: the skill does not depend on that package
   ([suggestion 1](SUGGESTIONS.md#1-test-against-a-real-hub-bridge-and-speaker)).
@@ -158,8 +160,9 @@ run on the hub: no clip was spoken to 0.2.2.
    "rumours" ([suggestion 2](SUGGESTIONS.md#2-hand-a-sentence-back-in-the-letters-it-was-said-in-in-the-kit)).
    What this skill hands back keeps its letters (`SonosSkill.pass_on`;
    `test_a_sentence_is_handed_back_in_the_letters_it_was_said_in`).
-6. **One handler thread waits for one home**, up to 13.5 s, **and four at most wait at once on a
-   hub** (`SonosSkill._ask`; `ConnectorLink.ask` and `MAX_IN_FLIGHT` in
+6. **One handler thread waits for one home**, up to 16.5 s for one request (3 s for the router to
+   take it, then 13.5 s for the answer) and up to 33 s for a sentence that is asked for twice,
+   **and four at most wait at once on a hub** (`SonosSkill._ask`; `ConnectorLink.ask` and `MAX_IN_FLIGHT` in
    `thalovant_skillkit.connector`). A fifth sentence that arrives while four homes are still
    waiting is told "Too many requests right now. Try again in a moment." and is not sent
    (`test_a_fifth_household_asking_while_four_wait_is_told_to_try_again` in

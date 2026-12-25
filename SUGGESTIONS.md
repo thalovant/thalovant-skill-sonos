@@ -75,7 +75,8 @@ do, and what it would change. None is done.
 ## 7. Do not block a handler thread while a home answers
 
 - **Problem.** One sentence occupies one handler thread of the hub until its home answers, up to
-  13.5 s (`thalovant_skillkit.connector.ConnectorLink.ask`). Since 0.3.0 four at most wait at
+  16.5 s for one request (3 s for `routed`, then 13.5 s for the answer:
+  `thalovant_skillkit.connector.ConnectorLink.ask`) and 33 s for a sentence asked for twice. Since 0.3.0 four at most wait at
   once on a hub, and a fifth is told to try again
   ([known issue 6](AUDIT.md#known-issues)). The four places are shared by every home of the hub.
 - **Proposal.** First count it: the link writes one log line per request with how it ended and

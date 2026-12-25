@@ -31,7 +31,9 @@ repository: it is `thalovant_skillkit.connector`, from thalovant-skillkit 0.46.0
   ([why](thalovant_skill_sonos/handed_back/README.md)).
 - Only English and French have the word lists that keep a stage's far guess away
   ([word lists](#word-lists)). The 14 other locales take what a stage gives them.
-- One intent handler waits for one answer, up to 13.5 s, and at most four wait at once on one hub.
+- One request to the home waits up to 3 s for the hub's home router to take it, then up to 13.5 s
+  for the answer: 16.5 s at most. A sentence that is asked for twice (above) makes two requests,
+  so one intent handler can wait up to 33 s. At most four requests wait at once on one hub.
   A fifth sentence that arrives while four homes are still waiting is told "Too many requests
   right now. Try again in a moment." and is not sent.
 - A sentence about the bass, the treble, loudness, the subwoofer, the surround speakers, the

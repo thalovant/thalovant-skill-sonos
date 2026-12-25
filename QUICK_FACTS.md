@@ -4,7 +4,7 @@
 | --- | --- |
 | Distribution | `thalovant-skill-sonos` |
 | Module | `thalovant_skill_sonos` |
-| Version | `0.3.0` (`thalovant_skill_sonos/version.py`), on the stable channel; published by the tag `v0.3.0`. Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused. Its tests use a simulated router and the real intent stages of a hub; none reaches a real hub, bridge or speaker. 0.1.0, 0.2.0 and 0.2.1 were asked questions in a real household, 0.2.1 also by voice ([AUDIT.md](AUDIT.md#asked-of-a-real-household)); 0.2.2 and 0.3.0 were not run on a hub |
+| Version | `0.3.0` (`thalovant_skill_sonos/version.py`). Not tagged and not released yet: the tag `v0.3.0` will publish it, and it is planned for the stable channel. Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused. Its tests use a simulated router and the real intent stages of a hub; none reaches a real hub, bridge or speaker. 0.1.0, 0.2.0, 0.2.1 and 0.2.2 were asked questions in a real household, 0.2.1 and 0.2.2 also by voice ([AUDIT.md](AUDIT.md#asked-of-a-real-household)); 0.3.0 was not run on a hub |
 | Skill id | `thalovant-skill-sonos.thalovant` |
 | Entry point | group `opm.skill`: `thalovant-skill-sonos.thalovant = thalovant_skill_sonos:SonosSkill` |
 | Base class | `thalovant_skillkit.skill.ThalovantFallbackSkill` |

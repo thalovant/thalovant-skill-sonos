@@ -98,6 +98,10 @@ Not verified: 0.3.0 on a hub. It cannot be installed on one until the hub image 
 thalovant-skillkit 0.46.0. SkillKit's client met SkillKit's `FakeRouter` here, never the real
 router, a real bus client or a bridge ([AUDIT.md](AUDIT.md#not-proven)).
 
+### After the review of the pull request
+
+CodeRabbit left two remarks on #6, both right, both taken. [QUICK_FACTS.md](QUICK_FACTS.md) said 0.3.0 was "on the stable channel"; it is not tagged and not released, and the line now says so. [REFERENCE.md](REFERENCE.md), [AUDIT.md](AUDIT.md) (known issue 6) and [SUGGESTIONS.md](SUGGESTIONS.md) (7) gave 13.5 s as the longest wait of a handler; that is only the wait for the answer after `routed`. One request waits up to 3 s for `routed` and then 13.5 s (`ROUTED_WAIT`, `ROUTER_DEADLINE + ANSWER_MARGIN` in `thalovant_skillkit.connector`): 16.5 s, and a sentence that is asked for twice makes two requests, 33 s. The same was true of 0.2.2's own client; only the documents were wrong. Corrected at the same time: QUICK_FACTS and AUDIT said 0.2.2 had never been on a hub; it was loaded by a production hub on 2026-12-25 and asked 12 typed and 6 spoken questions, all answered right. Documents only: no code and no test changed.
+
 ### Transparency report
 
 - **AI model**: Claude Fable 5.2 (`claude-fable-5-2`, Anthropic), working as a coding agent.
