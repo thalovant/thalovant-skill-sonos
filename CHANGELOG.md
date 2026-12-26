@@ -7,7 +7,8 @@ Needs a hub on image v1.36.0 or newer: the hub image pins SkillKit by hash (0.46
 The skill asks the home through SkillKit's client of the hub's home router
 (`thalovant_skillkit.connector`, new in thalovant-skillkit 0.46.0) and no longer through a client
 of its own. No new sentence and no new request. For everything 0.2.2 answered, a person hears the
-same line with the same words. Not run on a hub.
+same line with the same words. Not run on a hub before the release; after it, 29 typed questions
+on a hub got the lines 0.2.2 said ([AUDIT.md](AUDIT.md#versions-022-and-030)).
 
 - **Changed: the client of the home router is SkillKit's.** `thalovant_skill_sonos/connector.py`
   is deleted. `SonosSkill.initialize` builds `ConnectorLink.for_skill(self)`, which is closed when
@@ -45,8 +46,9 @@ same line with the same words. Not run on a hub.
 ## 0.2.2 (2026-12-24)
 
 Three spoken questions that a hub's speech recognition wrote differently from the sentences of
-the skill. English only. No new request, no new answer. Not run on a hub: the tests send the
-words the hub wrote to a local core.
+the skill. English only. No new request, no new answer. Not run on a hub before the
+release: the tests send the words the hub wrote to a local core. After it, the three sentences
+were typed and spoken on a hub and did what was said ([AUDIT.md](AUDIT.md#versions-022-and-030)).
 
 On a hub with 0.2.1, linked to a real household, questions were spoken to a Thalovant Mini. Three
 reached no Sonos request:

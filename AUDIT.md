@@ -6,13 +6,14 @@ in each section. A fixed issue is deleted from this file, not struck through.
 
 ## Not proven
 
-- **0.3.0 has not been on a hub, and it cannot be installed on one yet.** It needs
-  thalovant-skillkit 0.46.0, and the hub image pins 0.43.1 by hash. The skill now asks through
-  SkillKit's client of the home router (`thalovant_skillkit.connector.ConnectorLink`). Here that
-  client met SkillKit's `FakeRouter` and nothing else
-  ([`test/house.py`](test/house.py), [`test/test_connector.py`](test/test_connector.py)): the
-  real router, a real bus client and a bridge were not part of any run. Three things were read
-  and not run:
+- **What the hub run of 0.3.0 did not cover.** 0.3.0 was asked 29 typed questions on a hub
+  ([below](#versions-022-and-030)); it installs only on hub image v1.36.0 or newer, which pins
+  thalovant-skillkit 0.46.1 (0.43.1 before). The skill asks through SkillKit's client of the home
+  router (`thalovant_skillkit.connector.ConnectorLink`). In the tests that client meets SkillKit's
+  `FakeRouter` and nothing else
+  ([`test/house.py`](test/house.py), [`test/test_connector.py`](test/test_connector.py)). On the
+  hub it met the real router, bus client and bridge for those 29 questions, one at a time. Three
+  things were still read and not run:
   - The link takes an answer only when the router's stamp carries the request id; the skill's
     own client also took a stamp with the session and no id. The router writes both on
     everything it sends a skill: read in its source.
@@ -134,8 +135,36 @@ are what 0.2.2 changes:
 The three sentences as the hub wrote them, in lower case and without the wake word, are cases of
 `HARD` in [`test/parsing.py`](test/parsing.py) and rows of `HEARD` in
 [`test/test_gate.py`](test/test_gate.py)
-(`test_a_sentence_as_the_recognizer_wrote_it_is_the_request_that_was_said`). None of this was
-run on the hub: no clip was spoken to 0.2.2.
+(`test_a_sentence_as_the_recognizer_wrote_it_is_the_request_that_was_said`).
+
+### Versions 0.2.2 and 0.3.0
+
+Both ran on the same hub on 2026-12-25, with the same household. The numbers were measured on
+the hub by Thalovant; this is a report of those runs, not a test of this repository.
+
+**0.2.2, typed**: the three sentences as the recognizer wrote them, their plain forms and the
+statements that must stay out, 12 of 12 right. "which sonospeakers do i have" listed the six
+rooms, "skipped the song in the office" went to the next track, "stopped music in the office"
+stopped the room, and "who stopped the music in the office" sent no Sonos request.
+
+**0.2.2, spoken** to a Thalovant Mini, one voice: 6 of 6 did the right thing. The hub wrote
+"stopped the music in the office" for "stop the music in the office" again, and the room stopped.
+
+**0.3.0, typed**, through the home bridge 0.8.4, after a live update from 0.2.2 (the skill
+reloaded in 9.3 s, 10 languages registered, no error in the load log):
+
+| Set | Right | Time to the answer |
+| --- | --- | --- |
+| Rooms, services, a speaker's model, what is playing, volume, mute, stop, in English and French, and a room that does not exist | 15 of 15 | 0.46 s to 0.93 s |
+| Pause, resume and stop, a podcast by name in English and French, a podcast from TuneIn, a podcast that does not exist | 14 of 14 | median 0.79 s, 5.99 s at most (a podcast that starts) |
+
+Every answer had the words 0.2.2 said. "Set the volume in the office to 90" set 60, the cap of
+that household's bridge. Not asked of 0.3.0: anything spoken, Spotify by artist, grouping, and
+more than one request at a time (the cap of four was never reached).
+
+One question to another skill, sent while the hub reloaded this one, waited 10.5 s. The same wait
+was measured with 0.2.2 and with other skills: it is the hub's, during any skill update, and not
+a fault of this skill.
 
 ## Known issues
 

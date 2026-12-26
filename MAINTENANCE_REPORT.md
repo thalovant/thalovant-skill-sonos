@@ -1,5 +1,14 @@
 # Maintenance report
 
+## 2026-12-25: 0.3.0 released, and what a hub showed
+
+- **Why:** the documents still said 0.3.0 was not released and that 0.2.2 and 0.3.0 had not been on a hub.
+- **What:** documents only. `AUDIT.md` has a section for the hub runs of 0.2.2 and 0.3.0 and says what they did not cover; `README.md`, `QUICK_FACTS.md` and `CHANGELOG.md` say the same. No code, sentence or test changed.
+- **The release:** tag `v0.3.0` on the merge of pull request #6, wheel on the GitHub release, published to the Thalovant marketplace on the stable channel. One hub carries the skill; it was moved from 0.2.2 by a live update.
+- **Verification:** on that hub, 29 typed questions in two sets, all right (15 of 15 and 14 of 14), with the times in `AUDIT.md`. The load log had no error. Nothing was spoken to 0.3.0.
+- **Not covered:** Spotify by artist and grouping were not asked again; more than one request at a time was not tried.
+- **Transparency Report:** AI model Claude Fable 5.2 (`claude-fable-5-2`) in Claude Code. It merged, tagged and published the release, ran the questions through the hub and wrote these lines. A person asked for the release and started the update on the hub. No human line-by-line review.
+
 ## 2026-12-25: version 0.3.0, the client of the home router is SkillKit's
 
 Needs a hub on image v1.36.0 or newer: the hub image pins SkillKit by hash (0.46.1 from v1.36.0, 0.43.1 before), so on an older image this version's install is refused and 0.2.2 stays the version to pin.
