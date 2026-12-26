@@ -18,8 +18,8 @@ Sonos, and they must not hear about it.
 Since 0.3.0 the skill asks the home through SkillKit's client of the home router
 (`thalovant_skillkit.connector`), which is new in thalovant-skillkit 0.46.0, and
 [`pyproject.toml`](pyproject.toml) requires that version. A hub image pins SkillKit by hash, so
-an image that carries an older SkillKit refuses the install. Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused.
-Version 0.2.2 is the last one for an older image.
+an image that carries an older SkillKit refuses the install: hub image v1.36.0 and newer carry
+0.46.1, the images before it 0.43.1. Version 0.2.2 is the last one for an older image.
 
 ## It said "Too many requests right now. Try again in a moment."
 
