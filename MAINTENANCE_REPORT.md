@@ -1,5 +1,19 @@
 # Maintenance report
 
+## 2026-12-26: the hub's wait during a skill update is gone on image v1.36.2
+
+- Documents only (`AUDIT.md`, "Versions 0.2.2 and 0.3.0"). No code or test changed.
+- Why: the audit said a question to another skill waits 10.5 s while the hub reloads this one. That was the
+  hub's wait, and hub image v1.36.2 removes it.
+- Measured on Daily Desk on 2026-12-26: this skill updated live from 0.2.2 to 0.3.0 (the reload took 17.8 s)
+  while "what time is it" was asked about once a second: 62 questions, all answered, median 0.39 s, 0.89 s at
+  most. One hub, one timed update. Hubs on an older image still have the wait.
+- Verification: no test run, since no code changed; the numbers are the timing script's output.
+
+**Transparency report.** AI model: Claude Fable 5.2 (`claude-fable-5-2`), Claude Code. Actions: ran the
+timing script against the hub and wrote this entry and the audit sentence. Oversight: a maintainer made the
+two version changes on the hub; no human review of the text before the pull request.
+
 ## 2026-12-25: 0.3.0 released, and what a hub showed
 
 - **Why:** the documents still said 0.3.0 was not released and that 0.2.2 and 0.3.0 had not been on a hub.

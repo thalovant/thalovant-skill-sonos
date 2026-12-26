@@ -163,8 +163,10 @@ that household's bridge. Not asked of 0.3.0: anything spoken, Spotify by artist,
 more than one request at a time (the cap of four was never reached).
 
 One question to another skill, sent while the hub reloaded this one, waited 10.5 s. The same wait
-was measured with 0.2.2 and with other skills: it is the hub's, during any skill update, and not
-a fault of this skill.
+was measured with 0.2.2 and with other skills: it was the hub's, during any skill update, and not
+a fault of this skill. Hub image v1.36.2 removes it: on Daily Desk on 2026-12-26, 62 questions
+asked while the hub went from 0.2.2 to 0.3.0 were all answered, 0.89 s at most. Hubs on an older
+image still have the wait.
 
 ## Known issues
 
