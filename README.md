@@ -7,7 +7,7 @@
 
 # Sonos
 
-[![Test](https://github.com/thalovant/thalovant-skill-sonos/actions/workflows/test.yml/badge.svg)](https://github.com/thalovant/thalovant-skill-sonos/actions/workflows/test.yml)
+[![CI](https://github.com/thalovant/thalovant-skill-sonos/actions/workflows/ci.yml/badge.svg)](https://github.com/thalovant/thalovant-skill-sonos/actions/workflows/ci.yml)
 
 Control your home's Sonos speakers by voice from any Thalovant device.
 
