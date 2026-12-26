@@ -27,7 +27,7 @@ import pytest
 ovoscope = pytest.importorskip("ovoscope")
 
 import parsing  # noqa: E402
-from house import Router  # noqa: E402
+from house import home_router  # noqa: E402
 from parsing import HARD, HUB, PADATIOUS, PROTOTYPE, Bench, Case, Got, score  # noqa: E402
 from thalovant_skillkit.testing_ovos import managed_minicroft  # noqa: E402
 
@@ -71,7 +71,7 @@ def bench(encoder: str | None) -> Iterator[Bench]:
     with managed_minicroft([parsing.SKILL_ID], extra_skills={parsing.SKILL_ID: SonosSkill},
                            lang="en-US", secondary_langs=["fr-FR"], max_wait=180,
                            **options) as croft:
-        router = Router(croft.bus)
+        router = home_router(croft.bus)
         made = Bench(croft, router)
         made.loaded = options["default_pipeline"]
         undo = made.spy(SonosSkill)

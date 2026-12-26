@@ -22,8 +22,10 @@ control on the same network, use the original skill,
 - `SonosSkill._wanted_elsewhere` in the same file: the question to the core, "would another skill
   take this sentence?", asked before a sentence is handed back because Music Assistant is online.
 - `INTENTS` and `ANSWERS` in the same file: the two tables everything else follows.
-- `ConnectorLink.ask` in [`connector.py`](../thalovant_skill_sonos/connector.py): one request, one
-  answer, matched on the request id and the turn's session.
+- `SonosSkill._ask` and `speak_outcome` in `__init__.py`: one request handed to SkillKit's client
+  of the home router (`thalovant_skillkit.connector.ConnectorLink`, which matches the answer on
+  the request id and the turn's session), and the line for each way it can end (`ANSWERS`,
+  `HUB_DIALOGS`, `UNANSWERED`). The skill has no client of its own.
 - `OwnLines.read` in [`lines.py`](../thalovant_skill_sonos/lines.py): a sentence read against the
   skill's own lines, each slot as it was said.
 - [`slots.py`](../thalovant_skill_sonos/slots.py): the one place a said value is changed (a
@@ -36,4 +38,6 @@ control on the same network, use the original skill,
   for the languages of the hub that have a sentence for it, and `registered_line` is the one
   line the hub's log gets about it. [`test/test_loading.py`](../test/test_loading.py) loads the
   skill in a real core with a language that lacks sentences and one that has no locale.
-- [`test/house.py`](../test/house.py): the simulated router the tests speak to.
+- [`test/house.py`](../test/house.py): the hub of the tests, with SkillKit's `FakeRouter` as the
+  simulated router. [`test/test_connector.py`](../test/test_connector.py) and
+  [`test/test_households.py`](../test/test_households.py) ask through it.

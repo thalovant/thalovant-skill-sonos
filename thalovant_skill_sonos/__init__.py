@@ -8,8 +8,10 @@ language. There is no Sonos code here and nothing reaches a home network from th
 
 A hub serves many households at once, so the skill holds nothing about any of them: no speaker
 list, no room name, no default service, no volume limit, no token. Those live on each household's
-bridge. The only state is the table of requests in flight (`connector.ConnectorLink`), keyed by
-request id.
+bridge. The only state is the table of requests in flight, keyed by request id, and SkillKit
+keeps it: the send-and-wait is `thalovant_skillkit.connector.ConnectorLink`, the one client of
+the hub's home router. What is this skill's own is which verb a sentence asks for (`verbs`) and
+which line says how a request ended (`ANSWERS`, `HUB_DIALOGS`, `UNANSWERED`).
 
 Who answers a sentence (`SonosSkill._ours`), read from the router's stamp and from nothing else:
 
@@ -51,6 +53,16 @@ from string import Formatter
 from typing import Any
 
 from ovos_workshop.skills import ovos as _core
+from thalovant_skillkit.connector import (
+    ANSWER,
+    BUSY,
+    CLOSED,
+    HUB_ERROR,
+    TIMEOUT,
+    UNROUTED,
+    ConnectorLink,
+    Outcome,
+)
 from thalovant_skillkit.device import LINKED, link_state
 from thalovant_skillkit.safety import speakable
 from thalovant_skillkit.skill import ThalovantFallbackSkill
@@ -58,9 +70,8 @@ from thalovant_skillkit.text import fold, fold_words
 
 from thalovant_skill_sonos import slots as values
 from thalovant_skill_sonos import verbs
-from thalovant_skill_sonos.connector import ANSWER, CONNECTOR, UNROUTED, ConnectorLink, Outcome
 from thalovant_skill_sonos.lines import OwnLines, Read
-from thalovant_skill_sonos.verbs import Action, InvalidArgument
+from thalovant_skill_sonos.verbs import CONNECTOR, Action, InvalidArgument
 from thalovant_skill_sonos.version import __version__
 
 LOG = logging.getLogger(__name__)
@@ -74,6 +85,14 @@ SONOS_WORD = "SonosKeyword"
 #: Set on a reply that is a real, successful answer from the home: a client listening without a
 #: wake word tells it from a line that only says why nothing happened.
 CLAIMED_META_KEY = "thalovant_claimed"
+
+#: A word of a `.blacklist` list that says when something happened ("a moment ago"), by language,
+#: with the words a room's name follows. Where the word directly follows one of them it is a
+#: room's name and not a time: nobody says when as "in ago" or "on the ago", and a time keeps the
+#: word before it ("two days ago", "ages ago", "three songs ago").
+TIME_WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "en": (("ago",), ("in", "on", "in the", "on the")),
+}
 
 #: Volume steps, as the original skill had them: "volume up" and "louder".
 VOLUME_STEP, LARGE_VOLUME_STEP = 10, 30
@@ -477,6 +496,19 @@ HUB_DIALOGS: dict[str, str] = {
     "timeout": "link.timeout",
 }
 
+#: A request the home did not answer and the router did not refuse, by how it ended
+#: (`Outcome.kind`), to the line that says so.
+UNANSWERED: dict[str, str] = {
+    # Nothing routed it: the hub's own router is out of reach, not the person's home.
+    UNROUTED: "hub.unreachable",
+    TIMEOUT: "link.timeout",
+    # The skill was unloaded while the request waited. The request may have been carried out, and
+    # the person hears the line they heard before SkillKit told this case apart from a timeout.
+    CLOSED: "link.timeout",
+    # Not sent: this hub's skill already has as many requests waiting as its link allows.
+    BUSY: "error.busy",
+}
+
 #: Nothing by that name, said with the kind of thing that was asked for (and its artist).
 NOT_FOUND: dict[tuple[str, bool], str] = {
     ("album", True): "music.not_found.album.artist", ("album", False): "music.not_found.album",
@@ -542,6 +574,20 @@ def _placeholders(template: str) -> set[str]:
         return set()
 
 
+def hub_dialog(outcome: Outcome, act: Action) -> str:
+    """The line for an answer the router gave itself (`Outcome.kind` is `HUB_ERROR`).
+
+    The router's own answers are errors with a code. One that is no error, or whose code this
+    version has no line for, is said as a plain failure.
+    """
+    answer = outcome.answer or {}
+    code = outcome.hub_error if answer.get("response_type") == "error" else None
+    if code == "agent_unavailable" and outcome.delivered and act.mutating:
+        # Sent home and then the link dropped: it may well have worked, so never "offline".
+        return "link.lost"
+    return HUB_DIALOGS.get(code or "", "music.failed")
+
+
 def outside(value: Any, lang: str) -> str:
     """A word that is not ours (a title, an artist, a room, a service), made safe to say, or "".
 
@@ -594,8 +640,8 @@ class SonosSkill(ThalovantFallbackSkill):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Set up what must exist before OVOS binds the skill to a bus."""
-        self._link: ConnectorLink | None = None
-        self._link_lock = threading.Lock()
+        #: The skill's one line to the hub's router, made in `initialize` and closed with the skill.
+        self.home: ConnectorLink | None = None
         self._own_lines: OwnLines | None = None
         #: (intent, "required" or "blacklist", language) -> the phrases of that locale file.
         self._phrase_files: dict[tuple[str, str, str], tuple[str, ...]] = {}
@@ -652,11 +698,16 @@ class SonosSkill(ThalovantFallbackSkill):
     def initialize(self) -> None:
         """Listen for the router's answers, then register the fallback and every intent file.
 
+        The link is SkillKit's, with its waits and its cap on requests waiting at once, and it
+        is closed when the skill is unloaded (`ConnectorLink.for_skill`). It is made before
+        anything is registered, so that no sentence arrives before it.
+
         An intent is registered for the languages that have a sentence for it, and one line
         says which those are.
         """
+        if self.home is None or self.home.closed:
+            self.home = ConnectorLink.for_skill(self)
         super().initialize()
-        self.link()
         counts = dict.fromkeys(self.native_langs, 0)
         for name in INTENTS:
             langs = self._langs_with("intent", name)
@@ -677,21 +728,6 @@ class SonosSkill(ThalovantFallbackSkill):
             with self._only(langs):
                 self.register_entity_file("service.entity")
         self.log.info(registered_line(counts, len(INTENTS)))
-
-    def shutdown(self) -> None:
-        """Stop listening and release the requests still waiting."""
-        with self._link_lock:
-            link, self._link = self._link, None
-        if link is not None:
-            link.close()
-        super().shutdown()
-
-    def link(self) -> ConnectorLink:
-        """The skill's one line to the hub's router, made on first use."""
-        with self._link_lock:
-            if self._link is None:
-                self._link = ConnectorLink(self.bus, getattr(self, "skill_id", "") or "sonos")
-            return self._link
 
     def _handler(self, name: str) -> Callable[[Any], None]:
         """The bus handler of one intent file."""
@@ -762,11 +798,22 @@ class SonosSkill(ThalovantFallbackSkill):
         """
         said = [f" {fold_words(text)} " for text in phrasings]
         if any(f" {phrase} " in text for phrase in self._phrases(name, "blacklist", lang)
-               for text in said):
+               for text in map(lambda text: self._rooms_named_like_a_time_left_out(text, lang), said)):
             return True
         required = self._phrases(name, "required", lang)
         return bool(required) and not own_line and not any(
             f" {phrase} " in text for phrase in required for text in said)
+
+    @staticmethod
+    def _rooms_named_like_a_time_left_out(text: str, lang: str) -> str:
+        """`text` (folded, a space at each end) without a time word that stands where a room's
+        name does (`TIME_WORDS`): "skip the song in the ago room" is about a room called Ago, and
+        "skipped the song in the kitchen a moment ago" still says when."""
+        words, before = TIME_WORDS.get(lang.split("-")[0].lower(), ((), ()))
+        for word in words:
+            for lead in before:
+                text = text.replace(f" {lead} {word} ", f" {lead} ")
+        return text
 
     def room(self, said: str | None, lang: str) -> str | None:
         """The room a slot names, or None when it names none (`slots.room`)."""
@@ -1048,7 +1095,7 @@ class SonosSkill(ThalovantFallbackSkill):
             # A number that cannot be used: say which numbers can, with the words that were said.
             self.say(message, (intent.invalid, "music.failed"), dict(said.slots), lang=lang)
             return True
-        outcome = self.link().ask(message, act.verb, act.args, lang=lang)
+        outcome = self._ask(message, act, lang)
         if said.plainer is not None:
             # "Stand by Me" was asked for as the song "Stand" by "Me" and the home has no such
             # song, or "Walking on Sunshine" as the song "Walking" in a room called "Sunshine":
@@ -1059,9 +1106,17 @@ class SonosSkill(ThalovantFallbackSkill):
                 again = None
             if again is not None and self._ask_again(outcome, act, again):
                 act = again
-                outcome = self.link().ask(message, act.verb, act.args, lang=lang)
+                outcome = self._ask(message, act, lang)
         self.speak_outcome(message, act, outcome, lang, artist_only=intent.artist_only)
         return True
+
+    def _ask(self, message: Any, act: Action, lang: str) -> Outcome:
+        """Ask the Sonos of the household whose device said `message` for one action.
+
+        The request is the action as `verbs` built and checked it, for the `sonos` connector, with
+        the language of the sentence. Sending it and waiting for its answer is SkillKit's.
+        """
+        return self.home.ask(message, CONNECTOR, act.verb, act.args, lang=lang)
 
     @staticmethod
     def _ask_again(outcome: Outcome, asked: Action, plainer: Action) -> bool:
@@ -1071,8 +1126,7 @@ class SonosSkill(ThalovantFallbackSkill):
         title, or, when the plainer reading names another room or none, no such room.
         """
         answer = outcome.answer
-        if (outcome.kind != ANSWER or answer is None or outcome.hub_error is not None
-                or plainer.args == asked.args):
+        if outcome.kind != ANSWER or answer is None or plainer.args == asked.args:
             return False
         said = {answer.get("speech_key"), answer.get("error_code")}
         if said & {"music_not_found", "not_found"}:
@@ -1117,24 +1171,19 @@ class SonosSkill(ThalovantFallbackSkill):
 
     def speak_outcome(self, message: Any, act: Action, outcome: Outcome, lang: str, *,
                       artist_only: bool = False) -> bool:
-        """Say how a request ended. True when it was a success at home."""
-        if outcome.kind != ANSWER or outcome.answer is None:
-            # Nothing routed it: the hub's own router is out of reach, not the person's home.
-            self.say(message, ("hub.unreachable" if outcome.kind == UNROUTED else "link.timeout",),
-                     lang=lang)
-            return False
-        hub = outcome.hub_error
-        if hub is not None:
-            lost = hub == "agent_unavailable" and outcome.delivered and act.mutating
-            # Sent home and then the link dropped: it may well have worked, so never "offline".
-            self.say(message, ("link.lost" if lost else HUB_DIALOGS.get(hub, "music.failed"),),
-                     lang=lang)
-            return False
+        """Say how a request ended. True when it was a success at home.
+
+        The home's answer is said by its key (`speak_answer`), the router's own by its code
+        (`hub_dialog`), and a request neither of them answered by how it ended (`UNANSWERED`).
+        """
         answer = outcome.answer
-        if answer.get("origin") == "hub":  # a hub error this skill does not know yet
-            self.say(message, ("music.failed",), lang=lang)
+        if outcome.kind == ANSWER and answer is not None:
+            return self.speak_answer(message, act, answer, lang, artist_only=artist_only)
+        if outcome.kind == HUB_ERROR and answer is not None:
+            self.say(message, (hub_dialog(outcome, act),), lang=lang)
             return False
-        return self.speak_answer(message, act, answer, lang, artist_only=artist_only)
+        self.say(message, (UNANSWERED.get(outcome.kind, "link.timeout"),), lang=lang)
+        return False
 
     def speak_answer(self, message: Any, act: Action, answer: dict, lang: str, *,
                      artist_only: bool = False) -> bool:
@@ -1214,5 +1263,5 @@ class SonosSkill(ThalovantFallbackSkill):
 
 __all__ = ["ANSWERS", "ERROR_CODES", "FORMS", "HUB_DIALOGS", "INTENTS", "NOT_FOUND",
            "NOT_ON_SOURCE", "PROBE",
-           "PROBE_REPLY", "PROBE_STAGES", "Intent", "Said", "SonosSkill", "__version__", "outside",
-           "registered_line", "spoken_list"]
+           "PROBE_REPLY", "PROBE_STAGES", "UNANSWERED", "Intent", "Said", "SonosSkill",
+           "__version__", "hub_dialog", "outside", "registered_line", "spoken_list"]

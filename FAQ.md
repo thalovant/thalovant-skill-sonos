@@ -13,6 +13,22 @@ device without that router, or in a home whose bridge has no Sonos connector, th
 every sentence back and says nothing. That is on purpose: on a shared hub most homes have no
 Sonos, and they must not hear about it.
 
+## The hub refuses to install 0.3.0: it wants thalovant-skillkit 0.46.0.
+
+Since 0.3.0 the skill asks the home through SkillKit's client of the home router
+(`thalovant_skillkit.connector`), which is new in thalovant-skillkit 0.46.0, and
+[`pyproject.toml`](pyproject.toml) requires that version. A hub image pins SkillKit by hash, so
+an image that carries an older SkillKit refuses the install. Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused.
+Version 0.2.2 is the last one for an older image.
+
+## It said "Too many requests right now. Try again in a moment."
+
+Either the hub's router said so for your home, or four requests to Sonos were already waiting
+for their homes on that hub when yours arrived. In the second case your request was not sent:
+say it again. Since 0.3.0 at most four wait at once (the limit of SkillKit's client,
+`MAX_IN_FLIGHT`), because each one holds a thread the answers also need
+([known issue 6](AUDIT.md#known-issues)).
+
 ## "Pause the music" went to Music Assistant, not to Sonos.
 
 When the home has Music Assistant online, a sentence without a room, and any sentence that starts
@@ -129,7 +145,8 @@ not be done ("That speaker has no battery.") have none yet and are English.
 No. The skill never chooses a home: the router binds each request to the device that spoke, and
 an answer is matched on its own request id and the turn's session.
 [`test/test_households.py`](test/test_households.py) runs two homes with the same room name and
-the same session id, and ten homes at once.
+the same session id at the same moment, and ten homes four at a time. The matching itself is
+SkillKit's (`thalovant_skillkit.connector.ConnectorLink`), which has the same test of its own.
 
 ## How do I run the tests?
 

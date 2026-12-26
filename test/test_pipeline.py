@@ -15,12 +15,13 @@ import pytest
 
 ovoscope = pytest.importorskip("ovoscope")
 
-from house import SKILL_ID, Router, answer, said  # noqa: E402
+from house import SKILL_ID, answer, home_router, said  # noqa: E402
 from ovos_bus_client.message import Message  # noqa: E402
 from ovos_bus_client.session import Session  # noqa: E402
 from ovos_workshop.intents import IntentBuilder  # noqa: E402
 from ovos_workshop.skills.ovos import OVOSSkill  # noqa: E402
 from parsing import HUB  # noqa: E402
+from thalovant_skillkit.testing import FakeRouter  # noqa: E402
 from thalovant_skillkit.testing_ovos import capture_turn, managed_minicroft  # noqa: E402
 
 from thalovant_skill_sonos import SonosSkill  # noqa: E402
@@ -58,8 +59,8 @@ def croft() -> Iterator[Any]:
 
 
 @pytest.fixture
-def router(croft: Any) -> Iterator[Router]:
-    made = Router(croft.bus)
+def router(croft: Any) -> Iterator[FakeRouter]:
+    made = home_router(croft.bus)
     yield made
     made.close()
 

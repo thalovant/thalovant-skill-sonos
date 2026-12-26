@@ -18,8 +18,9 @@ import pytest
 
 ovoscope = pytest.importorskip("ovoscope")
 
-from house import SKILL_ID, Router, answer  # noqa: E402
+from house import SKILL_ID, answer, home_router  # noqa: E402
 from test_pipeline import PIPELINE, matched, utterance  # noqa: E402
+from thalovant_skillkit.testing import FakeRouter  # noqa: E402
 from thalovant_skillkit.testing_ovos import capture_turn, managed_minicroft  # noqa: E402
 
 import thalovant_skill_sonos  # noqa: E402
@@ -78,8 +79,8 @@ def loaded() -> Iterator[Loaded]:
 
 
 @pytest.fixture
-def router(loaded: Loaded) -> Iterator[Router]:
-    made = Router(loaded.croft.bus)
+def router(loaded: Loaded) -> Iterator[FakeRouter]:
+    made = home_router(loaded.croft.bus)
     yield made
     made.close()
 
@@ -128,7 +129,7 @@ def test_every_handler_is_registered_once(loaded: Loaded) -> None:
      {"target": {"name": "cuisine"}, "minutes": 45}),
 ])
 def test_a_sentence_still_matches_in_each_language_that_has_it(
-        loaded: Loaded, router: Router, lang: str, text: str, intent: str, args: dict) -> None:
+        loaded: Loaded, router: FakeRouter, lang: str, text: str, intent: str, args: dict) -> None:
     router.default = answer("music_paused", player="Cuisine")
     turn = capture_turn(loaded.croft, utterance(text, lang, f"loading-{lang}-{intent}"), timeout=20)
     assert [name.removesuffix(".intent").split(":")[-1] for name in matched(turn)] == [intent]

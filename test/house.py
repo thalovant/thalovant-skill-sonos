@@ -1,7 +1,10 @@
 """A hub in miniature for the tests: the live skill, the bus it is on, and a fake home router.
 
 The bus is OVOS' own `FakeBus` (through SkillKit's `skill_harness`), so a message emitted by the
-skill reaches the fake router in the same thread, as on a real bus client's handler.
+skill reaches the fake router in the same thread, as on a real bus client's handler. The router
+is SkillKit's `testing.FakeRouter`: the skill asks through SkillKit's client
+(`thalovant_skillkit.connector.ConnectorLink`), and the kit ships the router that client is
+tested against.
 """
 from __future__ import annotations
 
@@ -11,11 +14,15 @@ from contextlib import contextmanager
 from typing import Any
 
 from ovos_bus_client.message import Message
-from thalovant_skillkit.testing import message
+from thalovant_skillkit.connector import ANSWER_MARGIN, ROUTED_WAIT, ROUTER_DEADLINE
+from thalovant_skillkit.connector import CONNECTOR as DIALECT
+from thalovant_skillkit.testing import FakeRouter, message
 from thalovant_skillkit.testing_ovos import skill_harness
 
 from thalovant_skill_sonos import PROBE, PROBE_REPLY, SonosSkill
-from thalovant_skill_sonos.connector import REQUEST, RESPONSE, ROUTED, ROUTER, STAMP
+
+#: The message type of a request, where it is addressed, and the context key the router owns.
+REQUEST, ROUTER, STAMP = DIALECT.request, DIALECT.router, DIALECT.stamp
 
 SKILL_ID = "thalovant-skill-sonos.thalovant"
 SPEAK = ("speak", "ovos.utterance.speak")
@@ -67,80 +74,16 @@ def answer(key: str, kind: str = "action_done", code: str | None = None, items: 
     return out
 
 
-def hub_error(code: str, **more: Any) -> dict:
-    """One of the router's own errors: nothing at home answered."""
-    return {"origin": "hub", "response_type": "error", "error_code": code, **more}
+#: One of the router's own errors (`origin: "hub"`): nothing at home answered.
+hub_error = FakeRouter.hub_error
 
 
-class Router:
-    """What the hub's home router does for the skill: `routed`, then the household's answer.
-
-    `answers` maps a verb to its answer; `default` is for the others. `mode` is "answer" (both
-    messages at once), "routed" (the bridge never answers), "silent" (no router at all) or "hold"
-    (the test sends the messages itself with `routed()` and `respond()`).
-    """
-
-    def __init__(self, bus: Any) -> None:
-        """Listen for the skill's requests on `bus`."""
-        self.bus = bus
-        self.requests: list[Message] = []
-        self.arrived = threading.Condition()
-        self.default: dict = dict(DONE)
-        self.answers: dict[str, dict] = {}
-        #: Answers for the next requests, in order, before `answers` and `default` apply.
-        self.script: list[dict] = []
-        self.mode = "answer"
-        bus.on(REQUEST, self.route)
-
-    def close(self) -> None:
-        """Stop listening."""
-        self.bus.remove(REQUEST, self.route)
-
-    def route(self, request: Message) -> None:
-        """Record one request and, unless told otherwise, answer it."""
-        with self.arrived:
-            self.requests.append(request)
-            self.arrived.notify_all()
-        if self.mode in ("silent", "hold"):
-            return
-        self.routed(request)
-        if self.mode == "answer":
-            body = self.script.pop(0) if self.script else self.answers.get(
-                request.data.get("verb"), self.default)
-            self.respond(request, body)
-
-    @staticmethod
-    def _context(request: Message, session: str | None = None) -> dict:
-        """The context the router puts on what it sends back for `request`."""
-        stamp = {"request_id": request.data["request_id"],
-                 "session_id": session or request.context[STAMP]["session_id"]}
-        return {"source": ROUTER, "destination": "skills", STAMP: stamp}
-
-    def routed(self, request: Message) -> None:
-        """Say the request went to the household's bridge."""
-        self.bus.emit(Message(ROUTED, {"request_id": request.data["request_id"]},
-                              self._context(request)))
-
-    def respond(self, request: Message, body: dict, *, session: str | None = None,
-                request_id: str | None = None) -> None:
-        """Send the household's answer to `request` (or a forged one, with the overrides)."""
-        data = {"request_id": request_id or request.data["request_id"], **body}
-        context = self._context(request, session)
-        if request_id is not None:
-            context[STAMP]["request_id"] = request_id
-        self.bus.emit(Message(RESPONSE, data, context))
-
-    def wait_for(self, count: int, timeout: float = 5.0) -> list[Message]:
-        """The requests, once `count` of them arrived."""
-        with self.arrived:
-            assert self.arrived.wait_for(lambda: len(self.requests) >= count, timeout), \
-                f"only {len(self.requests)} of {count} requests arrived"
-            return list(self.requests)
-
-    def last(self) -> Message:
-        """The request sent last."""
-        assert self.requests, "nothing was sent to the router"
-        return self.requests[-1]
+def home_router(bus: Any) -> FakeRouter:
+    """SkillKit's fake home router on `bus`. It answers a plain success (`DONE`) unless a test
+    sets `default`, `answers` (by verb) or `script` (the next requests, in order)."""
+    router = FakeRouter(bus)
+    router.default = dict(DONE)
+    return router
 
 
 class Pipeline:
@@ -181,7 +124,7 @@ class House:
         """Wrap a running `skill_harness`."""
         self.skill: SonosSkill = harness.skill
         self.bus = harness.bus
-        self.router = Router(self.bus)
+        self.router = home_router(self.bus)
         self.pipeline = Pipeline(self.bus)
         self.messages: list[Message] = []
         self._lock = threading.Lock()
@@ -206,14 +149,12 @@ class House:
 
     def reset(self) -> None:
         """Forget what was recorded, and put back a router that answers and the real waits."""
-        from thalovant_skill_sonos.connector import ANSWER_MARGIN, ROUTED_WAIT, ROUTER_DEADLINE
-
         self.router.close()
-        self.router = Router(self.bus)
+        self.router = home_router(self.bus)
         self.pipeline.close()
         self.pipeline = Pipeline(self.bus)
         self.skill._probe_rest = 0.0
-        link = self.skill.link()
+        link = self.skill.home
         link.routed_wait, link.answer_wait = ROUTED_WAIT, ROUTER_DEADLINE + ANSWER_MARGIN
         with self._lock:
             self.messages.clear()

@@ -25,5 +25,5 @@ jobs:
       python-versions: '["3.11", "3.12", "3.14"]'
       install: "--prerelease=allow -e \".[test]\" pytest-timeout"
       test-command: "python -m pytest -q --timeout=900"
-      skillkit: "thalovant-skillkit>=0.41.0"
+      skillkit: "thalovant-skillkit>=0.46.0"
       timeout-minutes: 45

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from house import answer, hub_error, said
+from thalovant_skillkit.connector import HUB_ERROR, Outcome
 
 from thalovant_skill_sonos import (
     ANSWERS,
@@ -20,10 +21,10 @@ from thalovant_skill_sonos import (
     HUB_DIALOGS,
     NOT_FOUND,
     NOT_ON_SOURCE,
+    UNANSWERED,
     _in_form,
     verbs,
 )
-from thalovant_skill_sonos.connector import ANSWER, TIMEOUT, UNROUTED, Outcome
 
 LOCALE = Path(__file__).resolve().parents[1] / "thalovant_skill_sonos" / "locale"
 LOCALES = json.loads((LOCALE / "supported.json").read_text(encoding="utf-8"))["locales"]
@@ -37,7 +38,7 @@ FULL = {"title": "Racine carrée", "artist": "Zoé Bérubé", "player": "Séjour
         "model": "Beam", "version": "85.0-64200", "minutes": 25, "percent": 80}
 #: Dialogs the code names outside the tables.
 ELSEWHERE = {"done", "error.volume", "error.sleep", "error.tone", "error.seek", "error.speech_level",
-             "hub.unreachable", "link.lost", "link.timeout", "link.offline",
+             *UNANSWERED.values(), "link.lost", "link.offline",
              "music.artist.room", "music.artist", "music.artist.unknown", "music.failed",
              "music.targets", "music.targets.none", "music.sources", "music.sources.none"}
 PAUSE = verbs.playback("pause", None)
@@ -163,14 +164,14 @@ def test_a_bridge_error_without_a_key_is_said_by_its_code(house, code, lang) -> 
 @pytest.mark.parametrize("lang", LOCALES)
 @pytest.mark.parametrize("code", sorted(HUB_DIALOGS))
 def test_a_hub_error_is_said_as_the_state_of_the_link(house, code, lang) -> None:
-    outcome = Outcome(ANSWER, "r1", hub_error(code))
+    outcome = Outcome(HUB_ERROR, "r1", hub_error(code))
     assert house.skill.speak_outcome(said("…", lang=lang), PAUSE, outcome, lang) is False
     line = assert_a_real_sentence(house.spoken())
     assert line in house.lines(HUB_DIALOGS[code], lang)
 
 
 @pytest.mark.parametrize("lang", LOCALES)
-@pytest.mark.parametrize(("kind", "dialog"), [(UNROUTED, "hub.unreachable"), (TIMEOUT, "link.timeout")])
+@pytest.mark.parametrize(("kind", "dialog"), sorted(UNANSWERED.items()))
 def test_no_answer_at_all_is_said_too(house, kind, dialog, lang) -> None:
     house.skill.speak_outcome(said("…", lang=lang), PAUSE, Outcome(kind, "r1", None), lang)
     assert assert_a_real_sentence(house.spoken()) in house.lines(dialog, lang)
@@ -371,7 +372,7 @@ def test_an_answer_with_nothing_usable_in_it_is_a_plain_failure(house) -> None:
 
 
 def test_a_hub_error_this_version_does_not_know_is_a_plain_failure(house) -> None:
-    outcome = Outcome(ANSWER, "r1", {"origin": "hub", "response_type": "error", "error_code": "new_one"})
+    outcome = Outcome(HUB_ERROR, "r1", {"origin": "hub", "response_type": "error", "error_code": "new_one"})
     house.skill.speak_outcome(said("…"), PAUSE, outcome, "en-US")
     assert house.spoken() == ["Sonos could not do that. Please try again."]
 
@@ -379,19 +380,19 @@ def test_a_hub_error_this_version_does_not_know_is_a_plain_failure(house) -> Non
 # -- a link that dropped ----------------------------------------------------------------------
 
 def test_a_request_that_left_before_the_link_dropped_may_have_worked(house) -> None:
-    outcome = Outcome(ANSWER, "r1", hub_error("agent_unavailable", delivered=True))
+    outcome = Outcome(HUB_ERROR, "r1", hub_error("agent_unavailable", delivered=True))
     house.skill.speak_outcome(said("…"), PAUSE, outcome, "en-US")
     assert house.spoken() == ["I lost contact with your home bridge, so I can't tell if that worked."]
 
 
 def test_a_question_that_left_before_the_link_dropped_is_just_unanswered(house) -> None:
-    outcome = Outcome(ANSWER, "r1", hub_error("agent_unavailable", delivered=True))
+    outcome = Outcome(HUB_ERROR, "r1", hub_error("agent_unavailable", delivered=True))
     house.skill.speak_outcome(said("…"), verbs.now_playing(None), outcome, "en-US")
     assert house.spoken() == list(house.lines("link.offline", "en-US"))
 
 
 def test_a_request_that_never_left_is_the_home_out_of_reach(house) -> None:
-    outcome = Outcome(ANSWER, "r1", hub_error("agent_unavailable", delivered=False))
+    outcome = Outcome(HUB_ERROR, "r1", hub_error("agent_unavailable", delivered=False))
     house.skill.speak_outcome(said("…", lang="fr-FR"), PAUSE, outcome, "fr-FR")
     assert house.spoken() == list(house.lines("link.offline", "fr-FR"))
 

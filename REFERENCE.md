@@ -2,8 +2,9 @@
 
 How the Sonos skill decides whether a sentence is its own, what it sends to the hub's home router,
 and what it says back. The code is in `thalovant_skill_sonos/`: `__init__.py` (the skill and its
-tables), `connector.py` (the client of the router), `verbs.py` (the requests), `lines.py` (reading
-a sentence against the skill's own lines), `slots.py` (the one place a said value is changed).
+tables), `verbs.py` (the requests), `lines.py` (reading a sentence against the skill's own lines),
+`slots.py` (the one place a said value is changed). The client of the router is not in this
+repository: it is `thalovant_skillkit.connector`, from thalovant-skillkit 0.46.0.
 
 ## Limits
 
@@ -30,8 +31,11 @@ a sentence against the skill's own lines), `slots.py` (the one place a said valu
   ([why](thalovant_skill_sonos/handed_back/README.md)).
 - Only English and French have the word lists that keep a stage's far guess away
   ([word lists](#word-lists)). The 14 other locales take what a stage gives them.
-- One intent handler waits for one answer, up to 13.5 s. Many homes with slow bridges at the same
-  moment occupy as many handler threads of the hub.
+- One request to the home waits up to 3 s for the hub's home router to take it, then up to 13.5 s
+  for the answer: 16.5 s at most. A sentence that is asked for twice (above) makes two requests,
+  so one intent handler can wait up to 33 s. At most four requests wait at once on one hub.
+  A fifth sentence that arrives while four homes are still waiting is told "Too many requests
+  right now. Try again in a moment." and is not sent.
 - A sentence about the bass, the treble, loudness, the subwoofer, the surround speakers, the
   status light, the buttons, the line-in or the battery must name a room or say "Sonos". Without
   one it is handed back: "turn off the light" and "what is the battery level" belong to other
@@ -328,7 +332,9 @@ request: "stopped the music in the office" stops it. No other tense, glued word 
 
 ## The request
 
-`connector.ConnectorLink.ask` forwards the utterance as `thalovant.connector.request`:
+`SonosSkill._ask` hands the request to SkillKit's client of the home router
+(`thalovant_skillkit.connector.ConnectorLink.ask`, built in `SonosSkill.initialize` with
+`ConnectorLink.for_skill`), which forwards the utterance as `thalovant.connector.request`:
 
 ```json
 {"request_id": "<32 hex characters>", "connector": "sonos", "verb": "play_media",
@@ -340,22 +346,35 @@ The context is the utterance's own, with `destination` set to `thalovant.connect
 `request_id` and `session_id` added to the router's `thalovant_connector` stamp. The stamp's
 `device` is kept: it is what binds the request to a home.
 
-| What comes back | The skill |
-| --- | --- |
-| no `thalovant.connector.routed` within 3 s | says Thalovant cannot reach the home (`hub.unreachable`) |
-| `routed`, and no answer within 13.5 s (the router's 12 s, and a margin) | says the bridge did not answer in time (`link.timeout`) |
-| `thalovant.connector.response` with `origin: "hub"` | says the state of the link, see below |
-| any other `thalovant.connector.response` | says its `speech_key` |
+The link says how the request ended (`Outcome.kind`), and the skill has a line for each
+(`SonosSkill.speak_outcome`):
 
-An answer is matched on its `request_id` and on the turn's session id in the router's stamp. The
-first answer wins; a late or foreign one wakes nobody.
+| What happens | `Outcome.kind` | The skill |
+| --- | --- | --- |
+| a `thalovant.connector.response` from the home | `answer` | says its `speech_key` (`ANSWERS`, `ERROR_CODES`) |
+| a `thalovant.connector.response` with `origin: "hub"` | `hub_error` | says the state of the link, see below (`HUB_DIALOGS`, `hub_dialog`) |
+| no `thalovant.connector.routed` within 3 s; or the hub's bus client is not connected or cannot send, and then nothing is sent | `unrouted` | says Thalovant cannot reach the home (`hub.unreachable`) |
+| `routed`, and no answer within 13.5 s (the router's 12 s, and a margin) | `timeout` | says the bridge did not answer in time (`link.timeout`) |
+| four requests of this hub are already waiting: the request is not sent | `busy` | says there are too many requests right now (`error.busy`) |
+| the skill is unloaded while the request waits | `closed` | says the bridge did not answer in time (`link.timeout`) |
+
+The last four are the table `UNANSWERED`. An answer is matched on its `request_id`, in its data
+and in the router's stamp, and on the turn's session id in that stamp. The first answer wins; a
+late or foreign one wakes nobody. The waits and the number four are SkillKit's (`ROUTED_WAIT`,
+`ROUTER_DEADLINE`, `ANSWER_MARGIN`, `MAX_IN_FLIGHT`); the skill sets none of them.
+
+The skill passes the link no `validate`: a request is built and checked by `verbs.py` before the
+link is asked, and one that does not fit is never handed over.
 
 ## What is said
 
 The bridge answers with a key and placeholders. Each key has a row of dialogs, richest first; the
 first one whose placeholders the answer can all fill is said (`ANSWERS` in `__init__.py`). Text
 from outside (titles, artists, rooms, services) goes through `thalovant_skillkit.safety.speakable`
-first; a value that cleans to nothing counts as absent. A number out of its range is not said.
+first (`outside` in `__init__.py`, which also takes out braces); a value that cleans to nothing
+counts as absent. A number out of its range is not said. The link's own `Outcome.values()` is
+not used: it also takes out round and square brackets, and "Rumours (Deluxe Edition)" is said
+and shown as the home wrote it.
 
 | Key | Said with (first that fits) |
 | --- | --- |
