@@ -2,7 +2,7 @@
 
 ## 0.3.0 (2026-12-25)
 
-Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused.
+Needs a hub on image v1.36.0 or newer: the hub image pins SkillKit by hash (0.46.1 from v1.36.0, 0.43.1 before), so on an older image this version's install is refused and 0.2.2 stays the version to pin.
 
 The skill asks the home through SkillKit's client of the hub's home router
 (`thalovant_skillkit.connector`, new in thalovant-skillkit 0.46.0) and no longer through a client

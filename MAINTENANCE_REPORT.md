@@ -2,7 +2,7 @@
 
 ## 2026-12-25: version 0.3.0, the client of the home router is SkillKit's
 
-Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by hash (0.43.1 today), so on an older image this version's install is refused.
+Needs a hub on image v1.36.0 or newer: the hub image pins SkillKit by hash (0.46.1 from v1.36.0, 0.43.1 before), so on an older image this version's install is refused and 0.2.2 stays the version to pin.
 
 ### What changed
 
@@ -11,7 +11,7 @@ Release only after hubs carry SkillKit 0.46.0: the hub image pins SkillKit by ha
 | Client of the home router | `thalovant_skill_sonos/connector.py` is deleted. `SonosSkill.initialize` builds `thalovant_skillkit.connector.ConnectorLink.for_skill(self)` and keeps it as `SonosSkill.home`; `SonosSkill._ask` hands it each request. `SonosSkill.shutdown` and `SonosSkill.link` are gone: `for_skill` closes the link when the skill is unloaded | thalovant-skillkit 0.46.0 has the one client for every connector skill. Three skills had each written it |
 | What stays in the skill | `verbs.CONNECTOR` (the connector id, `"sonos"`), beside the closed verb set that was already in `verbs.py`. `UNANSWERED` (how a request without an answer ended, to its dialog) and `hub_dialog` (the router's own answer, to its dialog) in `__init__.py`, beside `ANSWERS`, `ERROR_CODES` and `HUB_DIALOGS` | The kit ships no sentences and knows no connector's verbs |
 | `SonosSkill.speak_outcome` | Reads `Outcome.kind`: `answer`, `hub_error`, and the four of `UNANSWERED` | The kit tells a router error, a full link and a closed link apart from an answer and a timeout |
-| Dependency | `thalovant-skillkit>=0.46.0` in `pyproject.toml` (runtime and the `test` extra), in `artifacts.yml` and in `intents.yml` | `thalovant_skillkit.connector` is new in 0.46.0 |
+| Dependency | `thalovant-skillkit>=0.46.0` in `pyproject.toml` (runtime and the `test` extra) and in `.github/workflows/ci.yml` (the `skillkit` input of the shared skill CI) | `thalovant_skillkit.connector` is new in 0.46.0 |
 | Tests | [`test/house.py`](test/house.py): the hand-made router is replaced by SkillKit's `testing.FakeRouter` (`home_router`). [`test/test_connector.py`](test/test_connector.py): rewritten, 45 cases: the request, the link the skill builds, every way a request ends and its line. [`test/test_households.py`](test/test_households.py): ten homes are asked four at a time. [`test/test_gate.py`](test/test_gate.py): two tests for the review remarks below. `test/test_dialogs.py`, `test/test_contract.py`: the kinds and the version | |
 | Version | `0.3.0` (`thalovant_skill_sonos/version.py`, the only place; `pyproject.toml` reads it) | A new minimum for the dependency, and a cap that is new |
 
